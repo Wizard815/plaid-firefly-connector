@@ -946,7 +946,7 @@ def create_app(transport=None, plaid_transport=None, caldav_transport=None, db: 
         return [item_view(r) for r in store.all("SELECT * FROM plaid_items ORDER BY institution")]
 
     class ItemPatch(BaseModel):
-        schedule: str | None = None        # auto, 15m, 3h, daily, weekly, biweekly, monthly, manual
+        schedule: str | None = None        # auto, 15m, 3h, 12h, daily, weekly, biweekly, monthly, manual
         recurring: str | None = None       # auto, on, off: Plaid's paid recurring-payment detection for this bank
         category: str | None = None        # what this bank is for; its accounts without a category of their own inherit it ("" clears)
         apply_to_accounts: bool = False    # also set that category on every account in this bank, replacing any they had
@@ -959,7 +959,7 @@ def create_app(transport=None, plaid_transport=None, caldav_transport=None, db: 
         if not row:
             raise HTTPException(404, "not found")
         if b.schedule is not None and b.schedule != "auto" and b.schedule not in plaidplan.SCHEDULES:
-            raise HTTPException(422, "schedule must be auto, 15m, 3h, daily, weekly, biweekly, monthly or manual")
+            raise HTTPException(422, "schedule must be auto, 15m, 3h, 12h, daily, weekly, biweekly, monthly or manual")
         if b.recurring is not None and b.recurring not in ("auto", "on", "off"):
             raise HTTPException(422, "recurring must be auto, on or off")
         with store.tx() as c:

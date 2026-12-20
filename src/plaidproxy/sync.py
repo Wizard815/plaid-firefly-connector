@@ -86,6 +86,10 @@ def sync_item(db, plaid: Plaid, item_id: str, force: bool = False) -> dict:
     t0 = clock()
     floor = float(settings.get(db, "plaid_min_minutes") or 0) * 60
     gap = plaidplan.interval(db, row, floor, t0)
+    if not force and row.get("status") == "error" and row.get("last_try"):
+        wait = max(plaidplan.SCHEDULES["daily"] if gap is None else gap, plaidplan.LOGIN_RETRY)
+        if t0 - row["last_try"] < wait:                        # its sign-in needs repair: asking again every round only fails again
+            return {"item": item_id, "skipped": "needs sign-in", "next_in_minutes": round((wait - (t0 - row["last_try"])) / 60)}
     if not force and row.get("last_sync"):
         if gap is None:
             return {"item": item_id, "skipped": "manual"}
@@ -229,6 +233,8 @@ def pull_one(db, plaid: Plaid, item_id: str, force: bool, what: str) -> dict:
     except PlaidError as e:
         if str(e).startswith("ITEM_"):                             # the bank's login needs repair: say so on that bank only
             mark_item(db, item_id, "error", str(e))
+            with db.tx() as c:
+                c.execute("UPDATE plaid_items SET last_try=? WHERE item_id=?", (clock(), item_id))
         note(db, item_id, what, False, str(e))
         return {"item": item_id, "error": str(e)[:160]}
     if "skipped" not in res:
