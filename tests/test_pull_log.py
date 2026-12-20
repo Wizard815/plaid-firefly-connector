@@ -18,7 +18,7 @@ def env(monkeypatch):
 H = {"X-Internal-Secret": "isec"}
 
 
-def rig(fail=None):
+def rig(fail=None, db=None):
     calls = []
 
     def plaid(req: httpx.Request):
@@ -32,7 +32,7 @@ def rig(fail=None):
             return httpx.Response(200, json={"added": [{"transaction_id": "t1", "account_id": "a1", "amount": 4.5, "date": "2026-11-17", "name": "Coffee Shop"}], "modified": [], "removed": [],
                                              "next_cursor": "c1", "has_more": False, "accounts": [{"account_id": "a1", "name": "Checking", "type": "depository", "balances": {"current": 9876.54}}]})
         return httpx.Response(200, json={"outflow_streams": []})
-    c = TestClient(worker.create_app(db=DB(":memory:"), plaid_transport=httpx.MockTransport(plaid), transport=httpx.MockTransport(lambda r: httpx.Response(200, json={}))))
+    c = TestClient(worker.create_app(db=db or DB(":memory:"), plaid_transport=httpx.MockTransport(plaid), transport=httpx.MockTransport(lambda r: httpx.Response(200, json={}))))
     c.post("/plaid/exchange", headers=H, json={"public_token": "p", "institution": "Huntington"})
     return c, calls
 
@@ -120,3 +120,40 @@ def test_the_worker_says_which_accounts_differ_with_cards_and_loans_as_owed():
     assert {a["id"]: a for a in c.get("/api/firefly/accounts", headers=H).json()["accounts"]}["chk"]["drift"] is True
     assert c.post("/api/firefly/accounts/chk/rebalance", headers=H).json()["changed"] is True
     assert {a["id"]: a for a in c.get("/api/firefly/accounts", headers=H).json()["accounts"]}["chk"]["drift"] is False
+
+
+def test_a_bank_that_needs_sign_in_is_not_asked_every_round(monkeypatch):
+    from plaidproxy import sync
+    now = {"t": 1_000_000.0}
+    monkeypatch.setattr(sync, "clock", lambda: now["t"])
+    from plaidproxy.plaid import Plaid
+    fail, db = {"on": False}, DB(":memory:")
+    c, calls = rig(fail, db)
+    fail["on"] = True
+    assert c.post("/api/plaid/items/item-1/pull", headers=H).json()["ok"] is False       # by hand: asked, fails, marked
+    n = sum(p == "/transactions/sync" for p, _ in calls)
+
+    def plaid_for_rounds():
+        p = Plaid(httpx.MockTransport(lambda r: (calls.append((r.url.path, b"")), httpx.Response(400, json={"error_code": "ITEM_LOGIN_REQUIRED", "error_message": "x"}))[1]))
+        p.client_id, p.secret = "c", "s"
+        return p
+    for _ in range(8):                                                                   # two hours of 15-minute rounds
+        now["t"] += 900
+        out = sync.sync_all(db, plaid_for_rounds())
+        assert out[0]["skipped"] == "needs sign-in"
+    assert sum(p == "/transactions/sync" for p, _ in calls) == n                         # not asked again
+    now["t"] += 22 * 3600                                                                # its daily schedule comes round: one more try
+    assert "error" in sync.sync_all(db, plaid_for_rounds())[0]
+    assert sum(p == "/transactions/sync" for p, _ in calls) == n + 1
+    fail["on"] = False
+    assert c.post("/api/plaid/items/item-1/pull", headers=H).json()["ok"]                # signed in again: pressing Sync works at once
+    assert c.get("/api/status", headers=H).json()["plaid"]["items"][0]["status"] is None
+
+
+def test_twelve_hour_schedule():
+    from plaidproxy import plaidplan
+    assert plaidplan.SCHEDULES["12h"] == 43200 and plaidplan.LABELS["12h"] == "Every 12 hours"
+    c, _ = rig()
+    assert c.put("/api/plaid/items/item-1", headers=H, json={"schedule": "12h"}).status_code == 200
+    item = c.get("/api/status", headers=H).json()["plaid"]["items"][0]
+    assert item["schedule"] == "12h" and item["interval_minutes"] == 720

@@ -4,12 +4,13 @@ Plaid bills per bank per month, and the calls themselves are free, so the schedu
 a bank that is not asked for recurring payments is not billed the $0.15. Banks on "auto" are scheduled by what they hold: a checking account or card daily,
 a savings-only bank weekly, an investment-only bank monthly. Each can be set by hand.
 """
-SCHEDULES = {"always": 0, "15m": 900, "3h": 3 * 3600, "daily": 86400, "weekly": 7 * 86400, "biweekly": 14 * 86400, "monthly": 30 * 86400, "manual": None}
-LABELS = {"auto": "Automatic (by account type)", "15m": "Every 15 minutes", "3h": "Every 3 hours", "daily": "Daily", "weekly": "Weekly", "biweekly": "Every 2 weeks", "monthly": "Monthly", "manual": "Only when I press Sync"}
+SCHEDULES = {"always": 0, "15m": 900, "3h": 3 * 3600, "12h": 12 * 3600, "daily": 86400, "weekly": 7 * 86400, "biweekly": 14 * 86400, "monthly": 30 * 86400, "manual": None}
+LABELS = {"auto": "Automatic (by account type)", "15m": "Every 15 minutes", "3h": "Every 3 hours", "12h": "Every 12 hours", "daily": "Daily", "weekly": "Weekly", "biweekly": "Every 2 weeks", "monthly": "Monthly", "manual": "Only when I press Sync"}
 SAVINGS = {"savings", "cd", "money market", "cash management", "hsa", "high yield savings", "529", "cd/money market", "money_market"}
 RECURRING_EVERY = 7 * 86400          # repeating payments change slowly: at most weekly
 HOOK_LIVE = 14 * 86400               # a bank that has sent a verified webhook in the last two weeks is "live": Plaid tells us when there is news
 SAFETY_NET = 7 * 86400               # so on Automatic it is only polled weekly, in case a webhook was missed
+LOGIN_RETRY = 6 * 3600               # a bank whose sign-in needs repair is tried again at most this often (or on its own schedule, if longer)
 
 
 def hook_live(row: dict, now: float) -> bool:
