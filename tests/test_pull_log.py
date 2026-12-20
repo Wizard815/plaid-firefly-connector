@@ -157,3 +157,17 @@ def test_twelve_hour_schedule():
     assert c.put("/api/plaid/items/item-1", headers=H, json={"schedule": "12h"}).status_code == 200
     item = c.get("/api/status", headers=H).json()["plaid"]["items"][0]
     assert item["schedule"] == "12h" and item["interval_minutes"] == 720
+
+
+def test_full_update_is_refused_while_the_bank_needs_sign_in():
+    fail = {"on": False}
+    c, calls = rig(fail)
+    fail["on"] = True
+    c.post("/api/plaid/items/item-1/pull", headers=H)                                     # marks the bank: login required
+    n = len(calls)
+    r = c.post("/api/plaid/items/item-1/pull?full=true", headers=H)
+    assert r.status_code == 409 and "Relink" in r.json()["detail"] and "lock" in r.json()["detail"]
+    assert len(calls) == n                                                                # nothing reached Plaid, so nothing reached the bank
+    fail["on"] = False
+    assert c.post("/api/plaid/items/item-1/pull", headers=H).json()["ok"]                 # after a relink the quick pull clears it
+    assert c.post("/api/plaid/items/item-1/pull?full=true", headers=H).status_code == 200
