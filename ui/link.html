@@ -29,14 +29,15 @@ async function call(path, method = "GET", body) {
   return j;
 }
 const loadPlaid = () => new Promise((ok, no) => { if (window.Plaid) return ok(); const sc = document.createElement("script"); sc.src = "https://cdn.plaid.com/link/v2/stable/link-initialize.js"; sc.onload = ok; sc.onerror = no; document.head.append(sc); });
+const linkEvent = (itemId, outcome, err, meta) => { err = err || {}; meta = meta || {}; call("api/plaid/link-event", "POST", { item_id: itemId || "", outcome, institution: (meta.institution || {}).name || "", error_code: err.error_code || "", error_type: err.error_type || "", error_message: err.error_message || "", display_message: err.display_message || "", status: meta.status || "", link_session_id: meta.link_session_id || "", request_id: meta.request_id || err.request_id || "" }).catch(() => {}); };
 async function openLink(itemId, resume) {
   await loadPlaid();
   let token;
   if (resume) { const s = JSON.parse(localStorage.getItem("gb_link") || "{}"); token = s.token; itemId = s.item || null; }
   else { token = (await call("plaid/link-token" + (itemId ? "?item_id=" + encodeURIComponent(itemId) : ""), "POST", {})).link_token; localStorage.setItem("gb_link", JSON.stringify({ token, mode: "person", item: itemId || "" })); }
   if (!token) throw new Error("This sign-in expired. Press Link a bank again.");
-  const cfg = { token, onExit: (err) => { if (err) say(err.display_message || err.error_message || "Linking stopped", true); },
-    onSuccess: async (pt, meta) => { localStorage.removeItem("gb_link");
+  const cfg = { token, onExit: (err, meta) => { linkEvent(itemId, "exit", err, meta); if (err) say(err.display_message || err.error_message || "Linking stopped", true); },
+    onSuccess: async (pt, meta) => { localStorage.removeItem("gb_link"); linkEvent(itemId, "success", null, meta);
       try { if (!itemId) await call("plaid/exchange", "POST", { public_token: pt, institution: (meta.institution || {}).name || "" }); say(`Linked ${(meta.institution || {}).name || "the bank"}. It will show up in your Firefly III shortly.`); show(); } catch (e) { say(e.message, true); } } };
   if (resume) cfg.receivedRedirectUri = location.href;
   window.Plaid.create(cfg).open();

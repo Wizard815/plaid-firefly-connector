@@ -277,12 +277,44 @@ def create_app(transport=None, plaid_transport=None, caldav_transport=None, db: 
         if not item_id:
             ensure_room_for_new_item()
         if item_id:
-            row = store.one("SELECT token_enc FROM plaid_items WHERE item_id=?", (item_id,))
+            row = store.one("SELECT token_enc, institution, status, status_detail FROM plaid_items WHERE item_id=?", (item_id,))
             tok = crypto.decrypt(row["token_enc"]) if row else None
+            if row:
+                sync.note(store, item_id, "relink opened", True, f"bank state before: {row['status'] or 'ok'}" + (f" ({row['status_detail']})" if row["status_detail"] else ""))
         try:
             return {"link_token": plaid.link_token(name, tok)}
         except PlaidError as e:
+            sync.note(store, item_id, "relink opened" if item_id else "link opened", False, str(e))
             raise HTTPException(502, str(e))
+
+    class LinkEvent(BaseModel):
+        item_id: str = ""
+        outcome: str = "exit"                 # exit | success
+        institution: str = ""
+        error_code: str = ""
+        error_type: str = ""
+        error_message: str = ""
+        display_message: str = ""
+        status: str = ""                      # Link's own step when it stopped: requires_credentials, requires_code, institution_not_found...
+        link_session_id: str = ""
+        request_id: str = ""
+
+    @app.post("/api/plaid/link-event")
+    def link_event(request: Request, ev: LinkEvent):
+        """What happened inside Plaid Link in the browser (a wrong password, a locked account, the access code step, closed by hand).
+        Plaid only tells the page, so the page sends it here to be kept in the pull log. Codes and Plaid's own words only: no passwords."""
+        auth(request)
+        item = ev.item_id[:80] if ev.item_id and store.one("SELECT 1 FROM plaid_items WHERE item_id=?", (ev.item_id[:80],)) else None
+        cut = lambda v, n=120: " ".join(str(v).split())[:n]
+        what = ("relink" if item else "link") + (" finished" if ev.outcome == "success" else " stopped")
+        parts = [p for p in (cut(ev.error_code, 60), cut(ev.error_message), (f"bank says: {cut(ev.display_message)}" if ev.display_message else ""),
+                             (f"at step {cut(ev.status, 40)}" if ev.status else ""), (f"session {cut(ev.link_session_id, 60)}" if ev.link_session_id else ""),
+                             (f"request {cut(ev.request_id, 40)}" if ev.request_id else "")) if p]
+        ok = ev.outcome == "success" or not ev.error_code
+        detail = "; ".join(parts) or ("closed by hand" if ev.outcome != "success" else "ok")
+        sync.note(store, item, what, ok, (f"{cut(ev.institution, 60)}: " if ev.institution and not item else "") + detail)
+        (log.info if ok else log.warning)("plaid link %s%s: %s", what, f" ({ev.institution[:60]})" if ev.institution else "", detail)
+        return {"ok": True}
 
     # ---------------- Firefly III: Plaid Firefly Connector pushes your bank data there ----------------
     @app.get("/api/firefly/status")
@@ -650,7 +682,8 @@ def create_app(transport=None, plaid_transport=None, caldav_transport=None, db: 
         out["notify"] = notify.run(store, (today or date.today)(), name, notify_transport)
         banks = out["plaid"]
         pulled, skipped = sum(1 for b in banks if "skipped" not in b and "error" not in b), sum(1 for b in banks if "skipped" in b)
-        errors = [str(b["error"]).split(":")[0] for b in banks if b.get("error")] + ([str(out["plaid_error"]).split(":")[0][:40]] if out.get("plaid_error") else [])
+        bank_of = {r["item_id"]: r["institution"] for r in store.all("SELECT item_id, institution FROM plaid_items")}
+        errors = [f'{bank_of.get(b.get("item")) or "bank"} {str(b["error"]).split(":")[0]}' for b in banks if b.get("error")] + ([str(out["plaid_error"]).split(":")[0][:40]] if out.get("plaid_error") else [])
         if pulled or errors or force:                                  # quiet rounds where nothing was due are not worth a line
             (log.warning if errors else log.info)("sync finished: %d banks pulled, %d not due%s", pulled, skipped, (", problems: " + ", ".join(sorted(set(errors)))) if errors else "")
         return out
@@ -958,6 +991,7 @@ def create_app(transport=None, plaid_transport=None, caldav_transport=None, db: 
         with sync_lock:
             try:
                 if full:
+                    sync.note(store, item_id, "refresh", True, "asked Plaid to log in to the bank now")
                     try:
                         plaid.refresh(crypto.decrypt(row["token_enc"]))
                     except PlaidLimit:

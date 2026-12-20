@@ -146,6 +146,7 @@ const ago = (t) => { if (!t) return "never"; const m = Math.round((Date.now() / 
 const pullMsg = (r) => (r.ok ? `Pulled: ${r.added} new, ${r.modified} changed, ${r.removed} removed. ` : `The bank pull failed: ${r.error}. `) + (r.firefly.skipped ? "Firefly III is not set up." : r.firefly.ok ? `Firefly III: ${r.firefly.sent} sent.` : "Sending to Firefly III failed; see the log below.");
 const P = (path, method = "GET", body) => call(`/admin/p/${encodeURIComponent(who)}/${path}`, method, body);
 const loadPlaid = () => new Promise((ok, no) => { if (window.Plaid) return ok(); const sc = document.createElement("script"); sc.src = "https://cdn.plaid.com/link/v2/stable/link-initialize.js"; sc.onload = ok; sc.onerror = no; document.head.append(sc); });
+const linkEvent = (itemId, outcome, err, meta) => { err = err || {}; meta = meta || {}; P("api/plaid/link-event", "POST", { item_id: itemId || "", outcome, institution: (meta.institution || {}).name || "", error_code: err.error_code || "", error_type: err.error_type || "", error_message: err.error_message || "", display_message: err.display_message || "", status: meta.status || "", link_session_id: meta.link_session_id || "", request_id: meta.request_id || err.request_id || "" }).catch(() => {}); };
 async function openLink(itemId, resume) {
   await loadPlaid();
   let token;
@@ -153,8 +154,8 @@ async function openLink(itemId, resume) {
   else { token = (await P("plaid/link-token" + (itemId ? "?item_id=" + encodeURIComponent(itemId) : ""), "POST", {})).link_token; localStorage.setItem("gb_link", JSON.stringify({ token, who, item: itemId || "" })); }
   if (!token) throw new Error("This sign-in expired. Press Link a bank again.");
   const tell = (t, bad) => { pmsg.textContent = t; pmsg.className = "status small " + (bad ? "err" : "ok"); };
-  const cfg = { token, onExit: (err) => { if (err) tell(err.display_message || err.error_message || "Linking stopped", true); },
-    onSuccess: async (pt, meta) => { localStorage.removeItem("gb_link");
+  const cfg = { token, onExit: (err, meta) => { linkEvent(itemId, "exit", err, meta); if (err) tell(err.display_message || err.error_message || "Linking stopped", true); },
+    onSuccess: async (pt, meta) => { localStorage.removeItem("gb_link"); linkEvent(itemId, "success", null, meta);
       try { if (itemId) { tell("Relinked. Pulling the bank now…"); const r = await P("api/plaid/items/" + encodeURIComponent(itemId) + "/pull", "POST", {}); tell("Relinked. " + pullMsg(r), !r.ok); }
         else { const r = await P("plaid/exchange", "POST", { public_token: pt, institution: (meta.institution || {}).name || "" }); tell(`Linked ${(meta.institution || {}).name || "the bank"}. ${(r.sync || {}).added || 0} transactions pulled and sent on to Firefly III.`); }
         renderPerson(); } catch (e) { tell(e.message, true); renderPerson(); } } };
