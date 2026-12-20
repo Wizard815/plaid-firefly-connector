@@ -982,9 +982,14 @@ def create_app(transport=None, plaid_transport=None, caldav_transport=None, db: 
         (/transactions/refresh, billed by Plaid per call) and read the whole history Plaid holds again; already-stored transactions are updated,
         not doubled. Either way Firefly III gets what changed."""
         auth(request)
-        row = store.one("SELECT token_enc FROM plaid_items WHERE item_id=?", (item_id,))
+        row = store.one("SELECT token_enc, institution, status FROM plaid_items WHERE item_id=?", (item_id,))
         if not row:
             raise HTTPException(404, "not found")
+        if full and row["status"] in ("error", "revoked"):
+            # A full update makes Plaid log in to the bank right now with the details it holds, which are the ones that just failed.
+            # Banks that sign in with a password (not OAuth) count that as a failed login, and a few of those lock the account.
+            raise HTTPException(409, f"{row['institution'] or 'This bank'} needs you to sign in again. A full update would log in with the old details, "
+                                     "and the bank may lock the account after failed logins. Press Relink once, with your password and access code ready.")
         apply_policy()
         with sync_lock:
             try:
