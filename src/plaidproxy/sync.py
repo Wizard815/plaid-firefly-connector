@@ -206,6 +206,22 @@ def counts(stats: dict) -> str:
     return f"{stats.get('added', 0)} new, {stats.get('modified', 0)} changed, {stats.get('removed', 0)} removed"
 
 
+def note_billed(db, plaid: Plaid, every: float = 86400) -> int:
+    """What Plaid bills each bank for (item.billed_products from /item/get: free, never reaches the bank), kept for the cost estimate.
+    Each bank is read at most once a day. A failure is left for the next round: the estimate keeps what it last knew."""
+    n, t = 0, clock()
+    for r in db.all("SELECT item_id, token_enc FROM plaid_items WHERE billed_at IS NULL OR billed_at <= ?", (t - every,)):
+        try:
+            got = plaid.item(crypto.decrypt(r["token_enc"])).get("item") or {}
+        except PlaidError:
+            continue
+        with db.tx() as c:
+            c.execute("UPDATE plaid_items SET billed_products=?, billed_at=? WHERE item_id=?",
+                      (",".join(sorted(str(x) for x in got.get("billed_products") or [])), t, r["item_id"]))
+        n += 1
+    return n
+
+
 def sync_all(db, plaid: Plaid, force: bool = False) -> list[dict]:
     """Every bank that is due. One bank failing (e.g. its login needs repair) is recorded on it and never stops the others."""
     out = []

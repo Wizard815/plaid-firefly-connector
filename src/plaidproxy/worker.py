@@ -670,6 +670,10 @@ def create_app(transport=None, plaid_transport=None, caldav_transport=None, db: 
             if plaid.configured:
                 try:
                     out["plaid"] = sync.sync_all(store, plaid, force)
+                    try:
+                        sync.note_billed(store, plaid)                    # once a day: what Plaid bills each bank for, for the cost estimate
+                    except PlaidError:
+                        pass
                 except PlaidError as e:
                     out["plaid_error"] = str(e)
             sync_state["last"], sync_state["at"] = time.time(), sync.now()

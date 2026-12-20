@@ -208,3 +208,30 @@ def test_plaid_error_text_keeps_the_code_first_and_adds_the_request_id():
     with pytest.raises(PlaidError) as e:
         p.post("/transactions/sync", {})
     assert str(e.value).startswith("ITEM_LOCKED: account locked") and "abc123" in str(e.value) and e.value.code == "ITEM_LOCKED" and e.value.request_id == "abc123"
+
+
+def test_cost_estimate_counts_liabilities_plaid_bills_and_reads_it_once_a_day(monkeypatch):
+    from plaidproxy import plaidcost, sync
+    from plaidproxy.plaid import Plaid
+    now = {"t": 2_000_000.0}
+    monkeypatch.setattr(sync, "clock", lambda: now["t"])
+    db = DB(":memory:")
+    rig(None, db)
+    seen = []
+
+    def h(r):
+        seen.append(r.url.path)
+        return httpx.Response(200, json={"item": {"item_id": "item-1", "billed_products": ["transactions", "liabilities"]}})
+    p = Plaid(httpx.MockTransport(h)); p.client_id, p.secret = "c", "s"
+    assert sync.note_billed(db, p) == 1 and sync.note_billed(db, p) == 0 and seen == ["/item/get"]      # once a day
+    est = plaidcost.estimate(db, False, {})
+    assert {"Transactions", "Liabilities"} <= {l["label"] for l in est["lines"]} and est["total"] == 0.5
+    assert "/liabilities/get" not in plaidcost.PER_CALL                                                    # it is billed per bank per month, not per call
+    now["t"] += 86400
+    assert sync.note_billed(db, p) == 1
+
+
+def test_the_person_link_page_may_record_link_outcomes():
+    from plaidproxy import gateway
+    import inspect
+    assert '("POST", r"api/plaid/link-event")' in inspect.getsource(gateway).split("LINK_CALLS =")[1].split("\n")[0]
