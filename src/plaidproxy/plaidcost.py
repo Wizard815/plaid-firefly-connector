@@ -20,7 +20,8 @@ def estimate(db, use_recurring: bool, by_endpoint: dict) -> dict:
     if rec:
         lines.append({"label": "Recurring transactions", "qty": len(rec), "unit": "item / month", "rate": PRICE["recurring"], "cost": round(len(rec) * PRICE["recurring"], 2),
                       "optional": "Only on banks where it is switched on (by default: banks with a checking account or a card). Turn it off per bank to rely on this app's own detection."})
-    inv = [i for i in items if db.one("SELECT 1 FROM accounts WHERE item_id=? AND kind='investment'", (i["item_id"],))]
+    billed = lambda i, prod: prod in (i.get("billed_products") or "").split(",")
+    inv = [i for i in items if billed(i, "investments") or (not i.get("billed_products") and db.one("SELECT 1 FROM accounts WHERE item_id=? AND kind='investment'", (i["item_id"],)))]
     if inv:
         lines.append({"label": "Investments holdings", "qty": len(inv), "unit": "item / month", "rate": PRICE["investments"], "cost": round(len(inv) * PRICE["investments"], 2)})
     liab = [i for i in items if "liabilities" in (i.get("billed_products") or "").split(",")]
