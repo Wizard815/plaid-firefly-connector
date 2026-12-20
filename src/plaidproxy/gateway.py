@@ -694,7 +694,7 @@ def create_app(config: dict | None = None, transport: httpx.BaseTransport | None
         link_sessions[token] = (inv["name"], inv["expires"])
         return {"token": token, "name": inv["name"], "minutes_left": int((inv["expires"] - time.time()) / 60) + 1}
 
-    LINK_CALLS = [("GET", r"api/status"), ("GET", r"api/firefly/status"), ("POST", r"plaid/link-token"), ("POST", r"plaid/exchange"), ("POST", r"sync")]
+    LINK_CALLS = [("GET", r"api/status"), ("GET", r"api/firefly/status"), ("POST", r"plaid/link-token"), ("POST", r"plaid/exchange"), ("POST", r"sync"), ("POST", r"api/plaid/link-event")]
 
     @app.api_route("/link/p/{path:path}", methods=["GET", "POST", "PUT", "DELETE", "PATCH"])
     async def link_person(request: Request, path: str):
