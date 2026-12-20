@@ -26,6 +26,8 @@ def rig(fail=None, db=None):
         calls.append((p, req.read()))
         if p == "/item/public_token/exchange":
             return httpx.Response(200, json={"item_id": "item-1", "access_token": "tok"})
+        if p == "/link/token/create":
+            return httpx.Response(200, json={"link_token": "link-tok"})
         if fail and fail["on"] and p == "/transactions/sync":
             return httpx.Response(400, json={"error_code": "ITEM_LOGIN_REQUIRED", "error_message": "the login details of this item have changed"})
         if p == "/transactions/sync":
@@ -48,6 +50,8 @@ def test_quick_and_full_update_of_one_bank_and_the_log():
     assert r["ok"] and later[0] == "/transactions/refresh" and "/transactions/sync" in later
     assert b'"cursor"' not in [b for p, b in calls[n:] if p == "/transactions/sync"][0]       # full: the whole history again
     log = c.get("/api/plaid/log", headers=H).json()["log"]
+    assert log[1]["what"] == "refresh" and "log in to the bank" in log[1]["detail"]          # a full update logs that it made Plaid reach the bank
+    log = [l for l in log if l["what"] != "refresh"]
     assert [l["what"] for l in log[:2]] == ["full update", "quick update"] and all(l["ok"] for l in log[:2])
     assert log[0]["institution"] == "Huntington" and "1 changed" in log[0]["detail"]
     assert all("9876" not in str(l) and "Coffee" not in str(l) for l in log)       # counts only
@@ -171,3 +175,36 @@ def test_full_update_is_refused_while_the_bank_needs_sign_in():
     fail["on"] = False
     assert c.post("/api/plaid/items/item-1/pull", headers=H).json()["ok"]                 # after a relink the quick pull clears it
     assert c.post("/api/plaid/items/item-1/pull?full=true", headers=H).status_code == 200
+
+
+def test_plaid_errors_and_link_outcomes_are_logged_with_their_details(caplog):
+    import logging
+    caplog.set_level(logging.INFO, logger="plaidproxy")
+    fail = {"on": False}
+    c2, _ = rig(fail)                                                                    # linked fine
+    fail["on"] = True
+    r = c2.post("/api/plaid/items/item-1/pull", headers=H).json()
+    assert r["error"].startswith("ITEM_LOGIN_REQUIRED")
+    text = caplog.text
+    assert "/transactions/sync failed" in text and "ITEM_LOGIN_REQUIRED" in text and "Huntington" in text
+    c2.post("/plaid/link-token?item_id=item-1", headers=H)                                # Relink opened: logged on that bank, with its state
+    ev = {"item_id": "item-1", "outcome": "exit", "error_code": "INVALID_CREDENTIALS", "error_type": "ITEM_ERROR", "error_message": "the provided credentials were not correct",
+          "display_message": "The password you entered is incorrect.", "status": "requires_credentials", "link_session_id": "sess-1", "request_id": "req-9"}
+    assert c2.post("/api/plaid/link-event", headers=H, json=ev).json()["ok"]
+    log = c2.get("/api/plaid/log", headers=H).json()["log"]
+    assert log[0]["what"] == "relink stopped" and not log[0]["ok"]
+    for bit in ("INVALID_CREDENTIALS", "bank says: The password you entered is incorrect.", "at step requires_credentials", "session sess-1", "request req-9"):
+        assert bit in log[0]["detail"]
+    assert log[1]["what"] == "relink opened" and "ITEM_LOGIN_REQUIRED" in log[1]["detail"]
+    assert c2.post("/api/plaid/link-event", headers=H, json={"item_id": "item-1", "outcome": "exit"}).json()["ok"]
+    assert c2.get("/api/plaid/log", headers=H).json()["log"][0]["detail"] == "closed by hand"
+
+
+def test_plaid_error_text_keeps_the_code_first_and_adds_the_request_id():
+    from plaidproxy.plaid import Plaid, PlaidError
+    p = Plaid(httpx.MockTransport(lambda r: httpx.Response(400, json={"error_code": "ITEM_LOCKED", "error_type": "ITEM_ERROR", "error_message": "account locked",
+                                                                         "display_message": "Your account is locked", "request_id": "abc123"})))
+    p.client_id, p.secret = "c", "s"
+    with pytest.raises(PlaidError) as e:
+        p.post("/transactions/sync", {})
+    assert str(e.value).startswith("ITEM_LOCKED: account locked") and "abc123" in str(e.value) and e.value.code == "ITEM_LOCKED" and e.value.request_id == "abc123"

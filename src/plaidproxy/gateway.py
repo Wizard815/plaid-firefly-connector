@@ -600,7 +600,7 @@ def create_app(config: dict | None = None, transport: httpx.BaseTransport | None
     ADMIN_CALLS = [("GET", r"api/status"), ("GET", r"api/plaid/usage"), ("POST", r"plaid/link-token"), ("POST", r"plaid/exchange"), ("PUT", r"api/plaid/items/[^/]+"), ("DELETE", r"api/plaid/items/[^/]+"),
                    ("POST", r"plaid/test"), ("POST", r"plaid/test-webhook"), ("POST", r"sync"), ("GET", r"api/firefly/status"), ("POST", r"api/firefly/(test|sync|retry)"), ("GET", r"api/firefly/accounts"),
                    ("PUT", r"api/firefly/accounts/[^/]+"), ("PUT", r"api/shares/[^/]+"), ("POST", r"api/firefly/accounts/[^/]+/rebalance"),
-                   ("POST", r"api/plaid/items/[^/]+/pull"), ("GET", r"api/plaid/log"), ("POST", r"api/firefly/accounts/[^/]+/release"), ("POST", r"api/firefly/accounts/[^/]+/to-liability")]
+                   ("POST", r"api/plaid/items/[^/]+/pull"), ("GET", r"api/plaid/log"), ("POST", r"api/firefly/accounts/[^/]+/release"), ("POST", r"api/firefly/accounts/[^/]+/to-liability"), ("POST", r"api/plaid/link-event")]
 
     def scrub(path: str, data):
         if path == "sync" and isinstance(data, dict):                 # counts per bank only: the answer also holds Robinhood values

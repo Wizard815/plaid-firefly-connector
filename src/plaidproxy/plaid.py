@@ -5,6 +5,7 @@ Env: PLAID_CLIENT_ID, PLAID_SECRET, PLAID_ENV=sandbox|production, PLAID_WEBHOOK_
 import base64
 import hashlib
 import json
+import logging
 import os
 import time
 
@@ -15,8 +16,20 @@ from cryptography.hazmat.primitives.asymmetric import ec, utils
 HOSTS = {"sandbox": "https://sandbox.plaid.com", "production": "https://production.plaid.com"}
 
 
+log = logging.getLogger("plaidproxy")
+
+# Calls that make Plaid sign in at the bank right away (or let a person do it in Link). On a bank that signs in with a password,
+# each failed one counts toward the bank's lockout, so every one of them is logged.
+REACHES_BANK = {"/transactions/refresh": "fresh data from the bank", "/investments/refresh": "fresh holdings from the bank",
+                "/link/token/create": "Plaid Link opened", "/item/public_token/exchange": "Plaid Link finished"}
+
+
 class PlaidError(Exception):
-    pass
+    """A refused Plaid call. str() starts with the error code (callers check it), then Plaid's message and request id, which Plaid support asks for."""
+
+    def __init__(self, message: str = "", code: str = "", type: str = "", display: str = "", request_id: str = "", path: str = "", status: int = 0):
+        super().__init__(message)
+        self.code, self.type, self.display, self.request_id, self.path, self.status = code, type, display, request_id, path, status
 
 
 class PlaidLimit(PlaidError):
@@ -60,12 +73,20 @@ class Plaid:
             r = self.http.post(self.base + path, json=body, headers={"PLAID-CLIENT-ID": self.client_id, "PLAID-SECRET": self.secret, "Plaid-Version": self.version})
         else:
             r = self.http.post(self.base + path, json={"client_id": self.client_id, "secret": self.secret, **body}, headers={"Plaid-Version": self.version})
+        if path in REACHES_BANK:
+            log.info("plaid %s: %s", path, REACHES_BANK[path])
         if r.status_code >= 400:
             try:
                 e = r.json()
-                raise PlaidError(f"{e.get('error_code')}: {e.get('error_message')}")
             except ValueError:
-                raise PlaidError(f"HTTP {r.status_code}")
+                log.warning("plaid %s failed: HTTP %s, no error body", path, r.status_code)
+                raise PlaidError(f"HTTP {r.status_code}", status=r.status_code, path=path)
+            code, typ, rid = str(e.get("error_code") or ""), str(e.get("error_type") or ""), str(e.get("request_id") or "")
+            disp = str(e.get("display_message") or "")
+            log.warning("plaid %s failed: HTTP %s %s %s: %s%s (request %s)", path, r.status_code, typ, code, e.get("error_message"),
+                        f" / bank says: {disp}" if disp else "", rid or "none")
+            raise PlaidError(f"{code}: {e.get('error_message')}" + (f" ({disp})" if disp else "") + (f" [request {rid}]" if rid else ""),
+                             code=code, type=typ, display=disp, request_id=rid, path=path, status=r.status_code)
         return r.json()
 
     def link_token(self, user_id: str, update_item_token: str | None = None) -> str:

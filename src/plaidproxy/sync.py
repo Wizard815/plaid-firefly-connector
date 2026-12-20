@@ -35,9 +35,12 @@ def record_balance(db, acct_id: str, name: str, balance: float | None, kind: str
                        f"{prev['balance']:,.2f} -> {balance:,.2f}"))
 
 
+import logging
 import time
 
 from plaidproxy import plaidplan
+
+_log = logging.getLogger("plaidproxy")
 
 clock = time.time          # tests replace this
 
@@ -207,8 +210,8 @@ def note(db, item_id: str | None, what: str, ok: bool, detail: str) -> None:
     """One line in the pull log (the last 300 are kept). Counts and error codes only: no amounts, payees or balances."""
     with db.tx() as c:
         bank = (c.execute("SELECT institution FROM plaid_items WHERE item_id=?", (item_id,)).fetchone() or [None])[0] if item_id else None      # kept: the bank may be removed later
-        c.execute("INSERT INTO pull_log(at, item_id, what, ok, detail, bank) VALUES(?,?,?,?,?,?)", (time.time(), item_id, what, int(ok), detail[:200], bank))
-        c.execute("DELETE FROM pull_log WHERE id <= (SELECT MAX(id) FROM pull_log) - 300")
+        c.execute("INSERT INTO pull_log(at, item_id, what, ok, detail, bank) VALUES(?,?,?,?,?,?)", (time.time(), item_id, what, int(ok), detail[:300], bank))
+        c.execute("DELETE FROM pull_log WHERE id <= (SELECT MAX(id) FROM pull_log) - 2000")
 
 
 def counts(stats: dict) -> str:
@@ -231,6 +234,8 @@ def pull_one(db, plaid: Plaid, item_id: str, force: bool, what: str) -> dict:
         note(db, item_id, what, False, f"stopped by your Plaid limit: {e}")
         raise                                                      # our own cap or budget: stop the whole round, the banks are fine
     except PlaidError as e:
+        row = db.one("SELECT institution FROM plaid_items WHERE item_id=?", (item_id,)) or {}
+        _log.warning("%s (%s) %s failed: %s", row.get("institution") or "bank", item_id[:8], what, e)
         if str(e).startswith("ITEM_"):                             # the bank's login needs repair: say so on that bank only
             mark_item(db, item_id, "error", str(e))
             with db.tx() as c:
