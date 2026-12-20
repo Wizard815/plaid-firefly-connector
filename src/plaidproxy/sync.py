@@ -212,7 +212,7 @@ def note_billed(db, plaid: Plaid, every: float = 86400) -> int:
     n, t = 0, clock()
     for r in db.all("SELECT item_id, token_enc FROM plaid_items WHERE billed_at IS NULL OR billed_at <= ?", (t - every,)):
         try:
-            got = plaid.item(crypto.decrypt(r["token_enc"])).get("item") or {}
+            got = plaid.post("/item/get", {"access_token": crypto.decrypt(r["token_enc"])}).get("item") or {}
         except PlaidError:
             continue
         with db.tx() as c:
