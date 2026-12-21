@@ -360,6 +360,8 @@ def create_app(config: dict | None = None, transport: httpx.BaseTransport | None
         Plaid credentials); routing on the unverified item_id is harmless because nothing acts
         until that verification passes."""
         raw = await request.body()
+        if len(raw) > 65536:                                   # Plaid's webhooks are a few hundred bytes
+            raise HTTPException(413, "too large")
         try:
             item_id = json.loads(raw).get("item_id", "")
         except ValueError:

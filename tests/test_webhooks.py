@@ -281,3 +281,46 @@ def test_the_sandbox_test_webhook_button_reports_whether_it_arrived(monkeypatch)
     c4 = TestClient(worker.create_app(db=DB(":memory:"), plaid_transport=httpx.MockTransport(h), inline_webhooks=True))
     c4.post("/plaid/exchange", headers=H, json={"public_token": "p", "institution": "B"})
     assert c4.post("/plaid/test-webhook", headers=H).status_code == 409                     # production: a real update is the test
+
+
+def test_a_replayed_webhook_is_not_acted_on_twice():
+    c, db, n, _ = rig()
+    raw = json.dumps({"webhook_type": "TRANSACTIONS", "webhook_code": "SYNC_UPDATES_AVAILABLE", "item_id": "item-1"}).encode()
+    tok = signed(raw)
+    before = n["/transactions/sync"]
+    assert c.post("/plaid/webhook", headers={**H, "Plaid-Verification": tok}, content=raw).status_code == 200
+    r = c.post("/plaid/webhook", headers={**H, "Plaid-Verification": tok}, content=raw)
+    assert r.status_code == 200 and r.json().get("duplicate") is True
+    assert n["/transactions/sync"] == before + 1
+
+
+def test_forged_signing_keys_cannot_use_up_plaid_calls():
+    c, db, n, _ = rig()
+    raw = json.dumps({"webhook_type": "TRANSACTIONS", "webhook_code": "SYNC_UPDATES_AVAILABLE", "item_id": "item-1"}).encode()
+    for i in range(40):
+        h = b64(json.dumps({"alg": "ES256", "kid": f"forged-{i}"}).encode())
+        p = b64(json.dumps({"iat": int(time.time()), "request_body_sha256": hashlib.sha256(raw).hexdigest()}).encode())
+        assert c.post("/plaid/webhook", headers={**H, "Plaid-Verification": f"{h}.{p}.{b64(b'x' * 64)}"}, content=raw).status_code == 401
+    assert n["/webhook_verification_key/get"] <= 10
+    stale = b64(json.dumps({"iat": int(time.time()) + 1000, "request_body_sha256": hashlib.sha256(raw).hexdigest()}).encode())
+    before = n["/webhook_verification_key/get"]
+    h = b64(json.dumps({"alg": "ES256", "kid": "other"}).encode())
+    assert c.post("/plaid/webhook", headers={**H, "Plaid-Verification": f"{h}.{stale}.{b64(b'x' * 64)}"}, content=raw).status_code == 401
+    assert n["/webhook_verification_key/get"] == before          # a token from the future is refused before any Plaid call
+
+
+def test_webhook_acknowledged_never_clears_a_broken_sign_in():
+    c, db, n, _ = rig()
+    sync.mark_item(db, "item-1", "error", "ITEM_LOGIN_REQUIRED: sign in again")
+    assert hook(c, {"webhook_type": "ITEM", "webhook_code": "WEBHOOK_UPDATE_ACKNOWLEDGED", "item_id": "item-1", "error": None}).status_code == 200
+    assert db.one("SELECT status FROM plaid_items WHERE item_id='item-1'")["status"] == "error"
+    hook(c, {"webhook_type": "ITEM", "webhook_code": "WEBHOOK_UPDATE_ACKNOWLEDGED", "item_id": "item-1",
+             "error": {"error_code": "ITEM_LOGIN_REQUIRED", "error_message": "login details changed"}})
+    assert "ITEM_LOGIN_REQUIRED" in db.one("SELECT status_detail FROM plaid_items WHERE item_id='item-1'")["status_detail"]
+    hook(c, {"webhook_type": "ITEM", "webhook_code": "LOGIN_REPAIRED", "item_id": "item-1"})
+    assert db.one("SELECT status FROM plaid_items WHERE item_id='item-1'")["status"] is None
+
+
+def test_gateway_refuses_huge_webhook_bodies():
+    gw = TestClient(gateway.create_app({"people": [], "admin_token_sha256": ""}))
+    assert gw.post("/webhooks/plaid", content=b'{"item_id":"' + b"a" * 70000 + b'"}').status_code == 413
