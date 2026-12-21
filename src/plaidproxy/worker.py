@@ -645,6 +645,9 @@ def create_app(transport=None, plaid_transport=None, caldav_transport=None, db: 
         if not plaid.verify_webhook(raw, request.headers.get("plaid-verification")):
             log.warning("plaid webhook refused: signature did not verify")
             raise HTTPException(401, "webhook signature invalid")
+        if not plaid.first_time(request.headers.get("plaid-verification")):
+            log.warning("plaid webhook ignored: the same signed webhook came twice (replay)")
+            return {"accepted": True, "duplicate": True}
         import json
         body = json.loads(raw)
         log.info("plaid webhook accepted: %s %s", str(body.get("webhook_type"))[:30], str(body.get("webhook_code"))[:40])

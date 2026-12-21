@@ -52,6 +52,8 @@ class Plaid:
         self.redirect_uri = os.environ.get("PLAID_REDIRECT_URI", "")      # needed for banks that sign you in on their own site (OAuth); must be HTTPS and registered in the Plaid dashboard
         self.http = httpx.Client(timeout=30, transport=transport)
         self._keys: dict[str, dict] = {}
+        self._key_fetches: list[float] = []      # when we last asked Plaid for a key we didn't have (forged kids must not use up the daily call cap)
+        self._seen: dict[str, float] = {}        # signatures already accepted, so a copied webhook can't be replayed
 
     def configure(self, client_id: str, secret: str, env: str) -> None:
         """Use keys entered in the app instead of (or over) the environment. PLAID_BASE_URL, for test servers, still wins for the address."""
@@ -121,15 +123,33 @@ class Plaid:
         return self.post("/investments/holdings/get", {"access_token": access_token})
 
     # ---- webhook verification (https://plaid.com/docs/api/webhooks/webhook-verification/) ----
+    KEY_FETCHES_PER_HOUR = 10
+
     def verify_webhook(self, body: bytes, token: str | None, now: float | None = None) -> bool:
-        """True only if the JWT is ES256, from Plaid's key, fresh (<5min) and matches the body hash."""
+        """True only if the JWT is ES256, from Plaid's key, fresh (within 5 min either way) and matches the body hash.
+        The cheap checks come first, so a forged token never makes us call Plaid more than a few times an hour."""
         try:
+            t = now or time.time()
             h_b64, p_b64, s_b64 = (token or "").split(".")
             header, payload = json.loads(_b64d(h_b64)), json.loads(_b64d(p_b64))
-            if header.get("alg") != "ES256" or not header.get("kid"):
+            if header.get("alg") != "ES256" or not header.get("kid") or len(str(header["kid"])) > 100:
                 return False
-            jwk = self._keys.get(header["kid"]) or self.post("/webhook_verification_key/get", {"key_id": header["kid"]})["key"]
-            self._keys[header["kid"]] = jwk
+            if abs(t - float(payload.get("iat", 0))) > 300:
+                return False
+            if payload.get("request_body_sha256") != hashlib.sha256(body).hexdigest():
+                return False
+            kid = str(header["kid"])
+            jwk = self._keys.get(kid)
+            if jwk is None:
+                self._key_fetches = [x for x in self._key_fetches if t - x < 3600]
+                if len(self._key_fetches) >= self.KEY_FETCHES_PER_HOUR:
+                    log.warning("plaid webhook refused: too many unknown signing keys this hour")
+                    return False
+                self._key_fetches.append(t)
+                jwk = self.post("/webhook_verification_key/get", {"key_id": kid})["key"]
+                if len(self._keys) >= 20:
+                    self._keys.clear()
+                self._keys[kid] = jwk
             if jwk.get("expired_at"):
                 return False
             pub = ec.EllipticCurvePublicNumbers(
@@ -137,8 +157,16 @@ class Plaid:
             sig = _b64d(s_b64)
             der = utils.encode_dss_signature(int.from_bytes(sig[:32], "big"), int.from_bytes(sig[32:], "big"))
             pub.verify(der, f"{h_b64}.{p_b64}".encode(), ec.ECDSA(hashes.SHA256()))
-            if (now or time.time()) - payload.get("iat", 0) > 300:
-                return False
-            return payload.get("request_body_sha256") == hashlib.sha256(body).hexdigest()
+            return True
         except Exception:
             return False
+
+    def first_time(self, token: str | None, now: float | None = None) -> bool:
+        """False if this exact signed webhook was already accepted in the last 10 minutes (a replay)."""
+        t = now or time.time()
+        sig = (token or "").rsplit(".", 1)[-1]
+        self._seen = {k: v for k, v in self._seen.items() if t - v < 600}
+        if sig in self._seen:
+            return False
+        self._seen[sig] = t
+        return True

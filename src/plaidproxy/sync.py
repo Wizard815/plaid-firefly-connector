@@ -294,7 +294,9 @@ def handle_webhook(db, plaid: Plaid, body: dict) -> dict:
             mark_item(db, item_id, "expiring", "Plaid says this bank's sign-in is about to expire")
         elif code == "USER_PERMISSION_REVOKED":
             mark_item(db, item_id, "revoked", "Access was revoked at the bank")
-        elif code in ("LOGIN_REPAIRED", "WEBHOOK_UPDATE_ACKNOWLEDGED"):
+        elif code == "LOGIN_REPAIRED":
             mark_item(db, item_id, None)
+        elif code == "WEBHOOK_UPDATE_ACKNOWLEDGED" and err:      # only says the new address is saved; it never means a broken sign-in is fixed
+            mark_item(db, item_id, "error", (err.get("error_code") or "ERROR") + ": " + (err.get("error_message") or ""))
         return {"item": code}
     return {"ignored": f"{typ} {code}"}
