@@ -324,3 +324,13 @@ def test_webhook_acknowledged_never_clears_a_broken_sign_in():
 def test_gateway_refuses_huge_webhook_bodies():
     gw = TestClient(gateway.create_app({"people": [], "admin_token_sha256": ""}))
     assert gw.post("/webhooks/plaid", content=b'{"item_id":"' + b"a" * 70000 + b'"}').status_code == 413
+
+
+def test_a_new_account_at_the_bank_is_noted_and_changes_nothing_else():
+    c, db, n, _ = rig()
+    before = dict(n)
+    hook(c, {"webhook_type": "ITEM", "webhook_code": "NEW_ACCOUNTS_AVAILABLE", "item_id": "item-1"})
+    assert n["/transactions/sync"] == before["/transactions/sync"]
+    assert not db.one("SELECT status FROM plaid_items WHERE item_id='item-1'")["status"]
+    log = c.get("/api/plaid/log?limit=5", headers=H).json()["log"]
+    assert any(e["what"] == "new account" and "Add account" in e["detail"] for e in log)

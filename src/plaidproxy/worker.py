@@ -271,7 +271,7 @@ def create_app(transport=None, plaid_transport=None, caldav_transport=None, db: 
         institution: str = ""
 
     @app.post("/plaid/link-token")
-    def link_token(request: Request, item_id: str | None = None):
+    def link_token(request: Request, item_id: str | None = None, add_accounts: bool = False):
         auth(request)
         tok = None
         if not item_id:
@@ -280,9 +280,9 @@ def create_app(transport=None, plaid_transport=None, caldav_transport=None, db: 
             row = store.one("SELECT token_enc, institution, status, status_detail FROM plaid_items WHERE item_id=?", (item_id,))
             tok = crypto.decrypt(row["token_enc"]) if row else None
             if row:
-                sync.note(store, item_id, "relink opened", True, f"bank state before: {row['status'] or 'ok'}" + (f" ({row['status_detail']})" if row["status_detail"] else ""))
+                sync.note(store, item_id, "add accounts opened" if add_accounts else "relink opened", True, f"bank state before: {row['status'] or 'ok'}" + (f" ({row['status_detail']})" if row["status_detail"] else ""))
         try:
-            return {"link_token": plaid.link_token(name, tok)}
+            return {"link_token": plaid.link_token(name, tok, add_accounts)}
         except PlaidError as e:
             sync.note(store, item_id, "relink opened" if item_id else "link opened", False, str(e))
             raise HTTPException(502, str(e))
