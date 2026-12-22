@@ -91,10 +91,12 @@ class Plaid:
                              code=code, type=typ, display=disp, request_id=rid, path=path, status=r.status_code)
         return r.json()
 
-    def link_token(self, user_id: str, update_item_token: str | None = None) -> str:
+    def link_token(self, user_id: str, update_item_token: str | None = None, add_accounts: bool = False) -> str:
         body = {"user": {"client_user_id": user_id}, "client_name": "plaid-firefly-connector", "country_codes": ["US"], "language": "en"}
         if update_item_token:           # relink mode (e.g. Discover -> Capital One migration)
             body["access_token"] = update_item_token
+            if add_accounts:            # show the account list again, so an account opened since can be ticked (a new teen checking account)
+                body["update"] = {"account_selection_enabled": True}
         else:
             body["products"] = ["transactions"]
             body["optional_products"] = ["investments"]          # holdings for brokerage/IRA accounts; liabilities is never used, so it is not asked for (less for a bank to approve or re-check)

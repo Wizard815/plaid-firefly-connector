@@ -123,11 +123,11 @@ const NOTHING = undefined;                                   // returned by a st
 const loadPlaid = () => new Promise((ok, no) => { if (window.Plaid) return ok(); const sc = document.createElement("script"); sc.src = "https://cdn.plaid.com/link/v2/stable/link-initialize.js"; sc.onload = ok; sc.onerror = () => no(new Error("Plaid's window could not load. Check this device's internet connection or ad blocker.")); document.head.append(sc); });
 const linkEvent = (itemId, outcome, err, meta) => { err = err || {}; meta = meta || {}; P("api/plaid/link-event", "POST", { item_id: itemId || "", outcome, institution: (meta.institution || {}).name || "", error_code: err.error_code || "", error_type: err.error_type || "", error_message: err.error_message || "", display_message: err.display_message || "", status: meta.status || "", link_session_id: meta.link_session_id || "", request_id: meta.request_id || err.request_id || "" }).catch(() => {}); };
 const pullMsg = (r) => (r.ok ? `${r.added} new, ${r.modified} changed, ${r.removed} removed. ` : `The bank pull failed: ${r.error}. `) + (r.firefly.skipped ? "Firefly III is not set up." : r.firefly.ok ? `${r.firefly.sent} sent to Firefly III.` : "Sending to Firefly III failed; see Activity.");
-async function openLink(itemId, resume) {
+async function openLink(itemId, resume, add) {
   await loadPlaid();
   let token;
   if (resume) { const s = JSON.parse(localStorage.getItem("gb_link") || "{}"); token = s.token; S.who = s.who || S.who; itemId = s.item || null; }
-  else { token = (await P("plaid/link-token" + (itemId ? "?item_id=" + encodeURIComponent(itemId) : ""), "POST", {})).link_token; localStorage.setItem("gb_link", JSON.stringify({ token, who: S.who, item: itemId || "", mode: "admin" })); }   // mode: /link hands a bank's return over to this page
+  else { token = (await P("plaid/link-token" + (itemId ? "?item_id=" + encodeURIComponent(itemId) + (add ? "&add_accounts=true" : "") : ""), "POST", {})).link_token; localStorage.setItem("gb_link", JSON.stringify({ token, who: S.who, item: itemId || "", mode: "admin" })); }   // mode: /link hands a bank's return over to this page
   if (!token) throw new Error("This sign-in expired. Press Link a bank again.");
   const cfg = { token,
     onExit: (err, meta) => { linkEvent(itemId, "exit", err, meta); if (err) say(err.display_message || err.error_message || "Linking stopped.", true); else say(""); },
@@ -140,7 +140,7 @@ async function openLink(itemId, resume) {
   if (resume) cfg.receivedRedirectUri = resume;
   window.Plaid.create(cfg).open();
 }
-const startLink = (itemId) => { say("Opening Plaid's window…"); openLink(itemId).catch((e) => e.signin ? signOut(e.message) : say(e.message, true)); };
+const startLink = (itemId, add) => { say("Opening Plaid's window…"); openLink(itemId, null, add).catch((e) => e.signin ? signOut(e.message) : say(e.message, true)); };
 
 /* ---------- Banks ---------- */
 const SCHEDULES = [["auto", "Automatic"], ["15m", "Every 15 minutes"], ["3h", "Every 3 hours"], ["12h", "Every 12 hours"], ["daily", "Daily"], ["weekly", "Weekly"], ["biweekly", "Every 2 weeks"], ["monthly", "Monthly"], ["manual", "Only when I ask"]];
@@ -164,6 +164,7 @@ function bankCard(it, last) {
   const relink = () => { if (it.status === "error" && !confirm(`Sign in to ${name} again?\n\nBanks that use a password (not their own sign-in page) lock the account after a few failed logins. Have your password and access code ready. If it fails once, stop and call the bank before trying again.`)) return; startLink(it.item_id); };
   const update = () => run(() => P(path + "/pull", "POST", {}), (r) => `${name}: ` + pullMsg(r), `Updating ${name}…`);
   const full = () => { if (!confirm(`Full update of ${name}? Plaid bills a refresh per call. The bank's newest data can take a few minutes to arrive after it.`)) return; run(() => P(path + "/pull?full=true", "POST", {}), (r) => `${name}: ` + pullMsg(r), `Full update of ${name}… this can take a minute.`); };
+  const addAccount = () => { if (!confirm(`Add an account at ${name}? Keep every account you already use ticked: an unticked one stops updating.`)) return; startLink(it.item_id, true); };
   const unlink = () => { if (!confirm(`Unlink ${name}? On a Plaid free plan the link slot is NOT given back. To repair a login use Sign in again.`)) return; run(() => P(path, "DELETE"), `${name} is unlinked. What is already in Firefly III stays there.`); };
   const health = () => run(() => P(path + "/institution-status"), (r) => {
     const bad = Object.entries(r.products).filter(([, v]) => v !== "HEALTHY"), open = r.open_incidents || [];
@@ -174,6 +175,7 @@ function bankCard(it, last) {
     opt("Plaid's recurring detection", "Finds subscriptions and regular bills. Plaid charges a little extra per bank.", select([["auto", "Automatic"], ["on", "On"], ["off", "Off"]], it.recurring || "auto", (v) => save({ recurring: v }), { "aria-label": "Recurring detection for " + name })),
     opt("Check at Plaid", "Free. Shows whether the bank itself is having trouble.", btn("Check status", health)),
     opt("Full update", broken ? "Sign in again first. A full update would log in with the details that just failed." : "Asks the bank for fresh data and reads the whole history again. Nothing is doubled. Plaid bills each one.", btn("Full update", full, { disabled: broken })),
+    opt("Add account", broken ? "Sign in again first." : "Links an account you opened later at this bank, without using another link slot.", btn("Add account", addAccount, { disabled: broken })),
     broken ? null : opt("Sign in again", "Repairs the login. Keeps the history and the Firefly III accounts.", btn("Sign in again", relink)),
     opt("Unlink", "Removes the bank from Plaid and from here.", btn("Unlink", unlink, { class: "danger" }))));
   return el("section", { class: "card bank" + (broken ? " warn" : ""), "aria-label": name },

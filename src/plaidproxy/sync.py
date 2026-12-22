@@ -280,6 +280,8 @@ def handle_webhook(db, plaid: Plaid, body: dict) -> dict:
             mark_item(db, item_id, "error", (err.get("error_code") or "ERROR") + ": " + (err.get("error_message") or ""))
         elif code in ("PENDING_EXPIRATION", "PENDING_DISCONNECT"):
             mark_item(db, item_id, "expiring", "Plaid says this bank's sign-in is about to expire")
+        elif code == "NEW_ACCOUNTS_AVAILABLE":
+            note(db, item_id, "new account", True, "this bank has an account that is not linked yet: press Add account to link it")
         elif code == "USER_PERMISSION_REVOKED":
             mark_item(db, item_id, "revoked", "Access was revoked at the bank")
         elif code == "LOGIN_REPAIRED":
