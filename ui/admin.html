@@ -1,41 +1,308 @@
 <!doctype html>
+<html lang="en">
+<head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Plaid Firefly Connector admin</title>
 <style>
-:root{--bg:#edf1f2;--panel:#f8fafa;--line:#d5dde0;--fg:#14232b;--muted:#5a6b73;--teal:#17766b;--teal-soft:#d6ece8;--red:#b3372f;--red-soft:#f5dcd9;--brass:#a8741a}
-@media (prefers-color-scheme:dark){:root{--bg:#0d1a1f;--panel:#13242b;--line:#24383f;--fg:#e4eeef;--muted:#8ea4ab;--teal:#4cc2b0;--teal-soft:#16393a;--red:#f07f73;--red-soft:#40201e;--brass:#e0b052;color-scheme:dark}}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,"Segoe UI",sans-serif;padding:16px max(16px,env(safe-area-inset-left))}
-main{max-width:1240px;margin:0 auto;display:grid;gap:16px}h1{font-size:1.5rem;margin:0}.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;overflow-x:auto}
-.muted{color:var(--muted)}.small{font-size:.86rem}table{width:100%;border-collapse:collapse}th{text-align:left;font-size:.75rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:6px 10px;border-bottom:1px solid var(--line)}
-td{padding:9px 10px;border-bottom:1px solid var(--line)}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}tr:last-child td{border-bottom:0}
-.pill{display:inline-block;border-radius:999px;padding:1px 10px;font-size:.78rem;font-weight:600}.up{background:var(--teal-soft);color:var(--teal)}.down{background:var(--red-soft);color:var(--red)}
-input,button{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:7px 12px}button{cursor:pointer}button.primary{background:var(--teal);border-color:var(--teal);color:#fff}
-.status{position:sticky;top:0;z-index:2;background:var(--panel);padding:8px 0;min-height:1.6em;border-bottom:1px solid var(--line);margin:8px 0}.ok{color:var(--teal)}.when{white-space:nowrap;color:var(--muted)}
-.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.err{color:var(--red)}
+:root{--bg:#edf1f2;--panel:#f8fafa;--line:#d5dde0;--edge:#7d8f97;--fg:#14232b;--muted:#5a6b73;--teal:#17766b;--on-teal:#fff;--teal-soft:#d6ece8;--red:#b3372f;--red-soft:#f5dcd9;--brass:#8a5c10;--brass-soft:#f3e6c9}
+@media (prefers-color-scheme:dark){:root{--bg:#0d1a1f;--panel:#13242b;--line:#24383f;--edge:#5f7780;--fg:#e4eeef;--muted:#8ea4ab;--teal:#4cc2b0;--on-teal:#06201c;--teal-soft:#16393a;--red:#f07f73;--red-soft:#40201e;--brass:#e0b052;--brass-soft:#3a2f17;color-scheme:dark}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,"Segoe UI",sans-serif}
+.wrap{max-width:1080px;margin:0 auto;padding:0 max(16px,env(safe-area-inset-left))}
+h1,h2,h3,p{margin:0}h1{font-size:1.1rem}h2{font-size:1.3rem;letter-spacing:-.01em}h3{font-size:1rem}
+.muted{color:var(--muted)}.small{font-size:.87rem}.ok{color:var(--teal)}.err{color:var(--red)}.num{font-variant-numeric:tabular-nums}
+
+header{background:var(--panel);border-bottom:1px solid var(--line)}
+.bar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:12px 0}.bar .grow{flex:1}
+nav{display:flex;gap:2px;overflow-x:auto}
+nav button{background:none;border:0;border-bottom:3px solid transparent;border-radius:0;padding:9px 14px;color:var(--muted);white-space:nowrap}
+nav button[aria-current="page"]{color:var(--fg);font-weight:600;border-bottom-color:var(--teal)}
+main.wrap{display:grid;gap:16px;padding-top:22px;padding-bottom:56px}main>*{min-width:0}
+.top{display:flex;gap:12px;justify-content:space-between;align-items:flex-end;flex-wrap:wrap}.top>div:first-child{flex:1 1 340px;max-width:66ch}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px;display:grid;gap:14px}.card>*{min-width:0}
+.card.warn{border-color:var(--red)}details.card{display:block;padding:8px 18px}
+.scroll{overflow-x:auto}
+
+button,input,select{font:inherit;color:inherit;min-height:44px;border-radius:8px}
+input,select{background:var(--bg);border:1px solid var(--edge);padding:8px 11px;max-width:100%}
+button{cursor:pointer;background:var(--panel);border:1px solid var(--edge);padding:8px 15px}
+button:hover{border-color:var(--teal)}button:disabled{opacity:.55;cursor:default;border-color:var(--line)}
+button.primary{background:var(--teal);border-color:var(--teal);color:var(--on-teal);font-weight:600}
+button.danger{color:var(--red);border-color:var(--red)}button.plain{background:none;border-color:transparent;color:var(--muted)}
+:focus-visible{outline:3px solid var(--brass);outline-offset:2px}
+label.f{display:grid;gap:4px;font-size:.87rem;font-weight:600}label.f span{font-weight:400;color:var(--muted)}label.f input,label.f select{width:100%;font-size:15px;font-weight:400}
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;align-items:start}
+
+.pill{display:inline-block;border-radius:999px;padding:2px 10px;font-size:.8rem;font-weight:600;white-space:nowrap}
+.pill.good{background:var(--teal-soft);color:var(--teal)}.pill.bad{background:var(--red-soft);color:var(--red)}.pill.wait{background:var(--brass-soft);color:var(--brass)}
+#status{position:sticky;top:0;z-index:5;border-radius:10px;padding:11px 14px;background:var(--teal-soft);color:var(--fg);border:1px solid var(--teal)}#status.bad{background:var(--red-soft);border-color:var(--red)}
+
+.bank{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px 20px;align-items:start}
+.bank .name{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.bank .name h3{font-size:1.1rem}
+.accts{list-style:none;margin:8px 0 0;padding:0;display:flex;gap:6px;flex-wrap:wrap}.accts li{border:1px solid var(--line);border-radius:6px;padding:2px 9px;font-size:.87rem;background:var(--bg)}
+.bank .do{display:grid;gap:8px;justify-items:end}.bank details{grid-column:1/-1;border-top:1px solid var(--line);padding-top:4px;margin-bottom:-12px}
+summary{cursor:pointer;padding:10px 0;color:var(--muted);font-size:.9rem}details[open]>summary{color:var(--fg)}
+.opts{display:grid;gap:12px;padding:4px 0 6px}.opt{display:flex;gap:12px 20px;justify-content:space-between;align-items:center;flex-wrap:wrap}.opt>div{flex:1 1 300px}.opt>button,.opt>select{flex:0 0 190px}
+
+table{width:100%;border-collapse:collapse}th{text-align:left;font-size:.82rem;font-weight:600;color:var(--muted);padding:6px 10px 6px 0;border-bottom:1px solid var(--line)}
+td{padding:11px 10px 11px 0;border-bottom:1px solid var(--line);vertical-align:top}tr:last-child td{border-bottom:0}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+td input{width:110px}td select{width:100%;min-width:190px}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin:0}.facts div{display:grid}.facts dt{color:var(--muted);font-size:.87rem}.facts dd{margin:0;font-size:1.3rem;font-weight:600;font-variant-numeric:tabular-nums}
+pre{margin:0;overflow:auto;background:var(--bg);border:1px solid var(--line);padding:11px;border-radius:8px;font-size:.82rem}pre.wrapit{white-space:pre-wrap;word-break:break-all}
+#signin{max-width:430px;margin:12vh auto 0}
+
+@media (max-width:640px){
+  .bank{grid-template-columns:1fr}.bank .do{justify-items:stretch}.opt>button,.opt>select{flex:1 1 100%}
+  table.stack thead{display:none}table.stack tr{display:grid;gap:6px;padding:12px 0;border-bottom:1px solid var(--line)}table.stack tr:last-child{border:0}table.stack td{border:0;padding:0;text-align:left}table.stack td[data-l]::before{content:attr(data-l) ": ";color:var(--muted);font-size:.87rem}
+}
 </style>
-<main>
-  <h1>Plaid Firefly Connector admin</h1>
-  <p class="muted small">General health and call counts, only when you ask. Nothing here shows what anyone asked for or any of their data, and the gateway keeps no log of requests: no addresses, search terms, tokens or bodies.</p>
-  <form class="panel row" id="login"><input id="tok" type="password" placeholder="Admin password" autocomplete="current-password" required style="flex:1;min-width:200px"><button class="primary" type="submit">Check now</button><span id="msg" class="small muted"></span></form>
-  <div class="panel" id="out" hidden></div>
-  <button type="button" id="reset" hidden>Clear counts</button>
-  <div class="panel" id="people" hidden></div>
-  <div class="panel" id="person" hidden></div>
-  <div class="panel" id="plaid" hidden></div>
-  <div class="panel" id="orb" hidden></div>
-</main>
+</head>
+<body>
+<div class="wrap" id="signin">
+  <form class="card" id="login">
+    <h1>Plaid Firefly Connector</h1>
+    <p class="muted small">Private admin page. It shows which banks are linked and whether they work, never balances or transactions.</p>
+    <label class="f">Admin password<input id="tok" type="password" autocomplete="current-password" required></label>
+    <button class="primary" type="submit">Sign in</button>
+    <p id="msg" class="small" role="status"></p>
+  </form>
+</div>
+
+<div id="app" hidden>
+  <header><div class="wrap">
+    <div class="bar"><h1>Plaid Firefly Connector</h1><span class="grow"></span><label class="row small" id="whobox">Person <select id="who"></select></label><button type="button" id="refresh">Refresh</button><button type="button" class="plain" id="signout">Sign out</button></div>
+    <nav id="tabs" aria-label="Sections"></nav>
+  </div></header>
+  <main class="wrap"><div id="status" role="status" hidden></div><div id="view" style="display:grid;gap:16px"></div></main>
+</div>
+
 <script>
-const $ = (s) => document.querySelector(s), out = $("#out"), msg = $("#msg"), resetBtn = $("#reset");
-const el = (t, a = {}, ...k) => { const e = document.createElement(t); for (const [x, v] of Object.entries(a)) e.setAttribute(x, v); k.flat().forEach((c) => { if (c === null || c === undefined || c === false) return; e.append(c?.nodeType ? c : document.createTextNode(String(c))); }); return e; };
-const get = (o, k, f) => (o && o[k] ? o[k][f] : 0);
+const $ = (s) => document.querySelector(s);
+// Everything is built from text nodes, never from HTML strings: bank names and error texts come from outside.
+const el = (t, a = {}, ...k) => {
+  const e = document.createElement(t);
+  for (const [x, v] of Object.entries(a)) { if (v === null || v === undefined || v === false) continue; if (x.startsWith("on")) e.addEventListener(x.slice(2), v); else e.setAttribute(x, v === true ? "" : v); }
+  k.flat(3).forEach((c) => { if (c === null || c === undefined || c === false) return; e.append(c?.nodeType ? c : document.createTextNode(String(c))); });
+  return e;
+};
+const btn = (label, onclick, a = {}) => el("button", { type: "button", ...a, onclick }, label);
+const field = (label, input, hint) => el("label", { class: "f" }, label, input, hint ? el("span", {}, hint) : null);
+const select = (opts, cur, onpick, a = {}) => { const s = el("select", a, opts.map(([v, t]) => el("option", { value: v }, t))); s.value = cur; if (onpick) s.addEventListener("change", () => onpick(s.value)); return s; };
+const head = (title, text, ...actions) => el("div", { class: "top" }, el("div", {}, el("h2", {}, title), text ? el("p", { class: "muted" }, text) : null), actions.length ? el("div", { class: "row" }, actions) : null);
+const usd = (n) => n == null ? "no limit" : "$" + Number(n).toFixed(2);
+const many = (n, one, more) => `${n} ${n === 1 ? one : more || one + "s"}`;
+const ago = (t) => { if (!t) return "never"; const m = Math.round((Date.now() / 1000 - t) / 60); return m < 1 ? "just now" : m < 60 ? many(m, "minute") + " ago" : m < 1440 ? many(Math.round(m / 60), "hour") + " ago" : many(Math.round(m / 1440), "day") + " ago"; };
+const stamp = (iso) => iso ? iso.slice(0, 16).replace("T", " ") : "never";
+
+const TABS = [["banks", "Banks", viewBanks], ["firefly", "Firefly III", viewFirefly], ["activity", "Activity", viewActivity], ["cost", "Cost and limits", viewCost], ["settings", "Settings", viewSettings]];
+const S = { token: "", tab: "banks", who: null, status: null, open: new Set(), once: {} };   // once: things shown a single time (new keys and codes), kept while you move between tabs
+
+/* ---------- talking to the gateway ---------- */
 async function call(path, method = "GET", body) {
-  const r = await fetch(path, { method, headers: { Authorization: "Bearer " + $("#tok").value.trim(), ...(body ? { "Content-Type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined });
-  if (r.status === 401) throw new Error("That is not the admin password.");
-  if (r.status === 429) throw new Error((await r.json().catch(() => ({}))).detail || "Too many wrong attempts; wait a little.");
-  if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(typeof j.detail === "string" ? j.detail : "The gateway answered " + r.status); }
-  return r.json();
+  let r;
+  try { r = await fetch(path, { method, headers: { Authorization: "Bearer " + S.token, ...(body ? { "Content-Type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined }); }
+  catch { throw new Error("The gateway isn't answering. Check that its container is running."); }
+  if (r.status === 401) { const e = new Error("That is not the admin password."); e.signin = true; throw e; }
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 429) throw new Error(j.detail || "Too many wrong attempts. Wait a little, then try again.");
+  if (!r.ok) throw new Error(typeof j.detail === "string" ? j.detail : "The gateway answered " + r.status + ".");
+  return j;
+}
+const P = (path, method = "GET", body) => call(`/admin/p/${encodeURIComponent(S.who)}/${path}`, method, body);
+const say = (t, bad) => { const s = $("#status"); s.textContent = t || ""; s.className = bad ? "bad" : ""; s.hidden = !t; };
+/* Run something a button asked for: say it started, say how it went, draw the page again. */
+async function run(fn, ok, busy) {
+  if (busy) say(busy);
+  try { const r = await fn(); if (r === undefined) return; await draw(); say(typeof ok === "function" ? ok(r) : ok, r && r.ok === false); }
+  catch (e) { if (e.signin) return signOut(e.message); say(e.message, true); }
+}
+const NOTHING = undefined;                                   // returned by a step the person cancelled
+
+/* ---------- Plaid Link: the bank login happens in Plaid's own window ---------- */
+const loadPlaid = () => new Promise((ok, no) => { if (window.Plaid) return ok(); const sc = document.createElement("script"); sc.src = "https://cdn.plaid.com/link/v2/stable/link-initialize.js"; sc.onload = ok; sc.onerror = () => no(new Error("Plaid's window could not load. Check this device's internet connection or ad blocker.")); document.head.append(sc); });
+const linkEvent = (itemId, outcome, err, meta) => { err = err || {}; meta = meta || {}; P("api/plaid/link-event", "POST", { item_id: itemId || "", outcome, institution: (meta.institution || {}).name || "", error_code: err.error_code || "", error_type: err.error_type || "", error_message: err.error_message || "", display_message: err.display_message || "", status: meta.status || "", link_session_id: meta.link_session_id || "", request_id: meta.request_id || err.request_id || "" }).catch(() => {}); };
+const pullMsg = (r) => (r.ok ? `${r.added} new, ${r.modified} changed, ${r.removed} removed. ` : `The bank pull failed: ${r.error}. `) + (r.firefly.skipped ? "Firefly III is not set up." : r.firefly.ok ? `${r.firefly.sent} sent to Firefly III.` : "Sending to Firefly III failed; see Activity.");
+async function openLink(itemId, resume) {
+  await loadPlaid();
+  let token;
+  if (resume) { const s = JSON.parse(localStorage.getItem("gb_link") || "{}"); token = s.token; S.who = s.who || S.who; itemId = s.item || null; }
+  else { token = (await P("plaid/link-token" + (itemId ? "?item_id=" + encodeURIComponent(itemId) : ""), "POST", {})).link_token; localStorage.setItem("gb_link", JSON.stringify({ token, who: S.who, item: itemId || "", mode: "admin" })); }   // mode: /link hands a bank's return over to this page
+  if (!token) throw new Error("This sign-in expired. Press Link a bank again.");
+  const cfg = { token,
+    onExit: (err, meta) => { linkEvent(itemId, "exit", err, meta); if (err) say(err.display_message || err.error_message || "Linking stopped.", true); else say(""); },
+    onSuccess: async (pt, meta) => {
+      localStorage.removeItem("gb_link"); linkEvent(itemId, "success", null, meta);
+      const bank = (meta.institution || {}).name || "the bank";
+      if (itemId) run(() => P("api/plaid/items/" + encodeURIComponent(itemId) + "/pull", "POST", {}), (r) => "Signed in again. " + pullMsg(r), "Signed in again. Pulling the bank now…");
+      else run(() => P("plaid/exchange", "POST", { public_token: pt, institution: (meta.institution || {}).name || "" }), (r) => `Linked ${bank}. ${(r.sync || {}).added || 0} transactions pulled. Choose where its accounts go under Firefly III.`, `Linking ${bank}…`);
+    } };
+  if (resume) cfg.receivedRedirectUri = resume;
+  window.Plaid.create(cfg).open();
+}
+const startLink = (itemId) => { say("Opening Plaid's window…"); openLink(itemId).catch((e) => e.signin ? signOut(e.message) : say(e.message, true)); };
+
+/* ---------- Banks ---------- */
+const SCHEDULES = [["auto", "Automatic"], ["15m", "Every 15 minutes"], ["3h", "Every 3 hours"], ["12h", "Every 12 hours"], ["daily", "Daily"], ["weekly", "Weekly"], ["biweekly", "Every 2 weeks"], ["monthly", "Monthly"], ["manual", "Only when I ask"]];
+async function viewBanks() {
+  const [st, log] = await Promise.all([P("api/status"), P("api/plaid/log?limit=200").catch(() => ({ log: [] }))]);
+  const plaid = st.plaid || {}, items = plaid.items || [];
+  const pullAll = btn("Update all", () => run(() => P("sync", "POST", {}), (r) => {
+    const b = r.plaid || [], bad = b.filter((x) => x.error), ff = r.firefly || {};
+    return `${b.length - bad.length} of ${many(b.length, "bank")} updated.` + (r.plaid_error ? ` Plaid: ${r.plaid_error}.` : "") + (ff.errors ? ` ${ff.errors} could not be sent to Firefly III.` : ff.created != null ? ` ${ff.created} sent to Firefly III.` : "");
+  }, "Updating every bank…"));
+  const out = [head("Banks", "You sign in to each bank in Plaid's own window. This page never sees a bank password.", items.length ? pullAll : null, btn("Link a bank", () => startLink(null), { class: "primary", disabled: !plaid.configured }))];
+  if (!plaid.configured) out.push(el("div", { class: "card" }, el("h3", {}, "Plaid keys are missing"), el("p", {}, "Enter your Client ID and secret first. Then you can link banks."), el("div", { class: "row" }, btn("Open Settings", () => go("settings")))));
+  else if (!items.length) out.push(el("div", { class: "card" }, el("h3", {}, "No bank linked yet"), el("p", { class: "muted" }, "Press Link a bank and sign in to the bank in the window that opens.")));
+  out.push(items.map((it) => bankCard(it, (log.log || []).find((l) => l.item_id === it.item_id && l.what !== "refresh"))));
+  if (plaid.configured) out.push(await inviteCard());
+  return out;
+}
+function bankCard(it, last) {
+  const path = "api/plaid/items/" + encodeURIComponent(it.item_id), name = it.institution || "Bank", broken = it.status === "error" || it.status === "revoked";
+  const save = (patch) => run(() => P(path, "PUT", patch), `${name}: saved.`);
+  const relink = () => { if (it.status === "error" && !confirm(`Sign in to ${name} again?\n\nBanks that use a password (not their own sign-in page) lock the account after a few failed logins. Have your password and access code ready. If it fails once, stop and call the bank before trying again.`)) return; startLink(it.item_id); };
+  const update = () => run(() => P(path + "/pull", "POST", {}), (r) => `${name}: ` + pullMsg(r), `Updating ${name}…`);
+  const full = () => { if (!confirm(`Full update of ${name}? Plaid bills a refresh per call. The bank's newest data can take a few minutes to arrive after it.`)) return; run(() => P(path + "/pull?full=true", "POST", {}), (r) => `${name}: ` + pullMsg(r), `Full update of ${name}… this can take a minute.`); };
+  const unlink = () => { if (!confirm(`Unlink ${name}? On a Plaid free plan the link slot is NOT given back. To repair a login use Sign in again.`)) return; run(() => P(path, "DELETE"), `${name} is unlinked. What is already in Firefly III stays there.`); };
+  const health = () => run(() => P(path + "/institution-status"), (r) => {
+    const bad = Object.entries(r.products).filter(([, v]) => v !== "HEALTHY"), open = r.open_incidents || [];
+    return `${name} at Plaid: ` + (bad.length ? bad.map(([k, v]) => `${k} ${v}`).join(", ") : "all healthy") + (open.length ? `. Open: ${open.map((i) => i.title + " (since " + (i.start_date || "").slice(0, 10) + ")").join("; ")}` : ".");
+  }, `Asking Plaid about ${name}…`);
+  const opt = (title, text, control) => el("div", { class: "opt" }, el("div", {}, el("b", {}, title), el("div", { class: "muted small" }, text)), control);
+  const more = el("details", { open: S.open.has(it.item_id), ontoggle: (e) => S.open[e.target.open ? "add" : "delete"](it.item_id) }, el("summary", {}, "More for " + name), el("div", { class: "opts" },
+    opt("Plaid's recurring detection", "Finds subscriptions and regular bills. Plaid charges a little extra per bank.", select([["auto", "Automatic"], ["on", "On"], ["off", "Off"]], it.recurring || "auto", (v) => save({ recurring: v }), { "aria-label": "Recurring detection for " + name })),
+    opt("Check at Plaid", "Free. Shows whether the bank itself is having trouble.", btn("Check status", health)),
+    opt("Full update", broken ? "Sign in again first. A full update would log in with the details that just failed." : "Asks the bank for fresh data and reads the whole history again. Nothing is doubled. Plaid bills each one.", btn("Full update", full, { disabled: broken })),
+    broken ? null : opt("Sign in again", "Repairs the login. Keeps the history and the Firefly III accounts.", btn("Sign in again", relink)),
+    opt("Unlink", "Removes the bank from Plaid and from here.", btn("Unlink", unlink, { class: "danger" }))));
+  return el("section", { class: "card bank" + (broken ? " warn" : ""), "aria-label": name },
+    el("div", {},
+      el("div", { class: "name" }, el("h3", {}, name), el("span", { class: "pill " + (it.status ? "bad" : "good") }, !it.status ? "Working" : it.status === "error" ? "Needs sign-in" : it.status), it.webhook_live && !it.status ? el("span", { class: "muted small" }, "Live updates on") : null),
+      (it.accounts || []).length ? el("ul", { class: "accts", "aria-label": "Accounts" }, it.accounts.map((a) => el("li", {}, `${a.nickname || a.name}${a.mask ? " ••" + a.mask : ""}`))) : null,
+      el("p", { class: "small muted", style: "margin-top:9px" }, "Last updated ", ago(it.last_sync), last && last.ok ? `: ${last.detail}` : "."),
+      last && !last.ok ? el("p", { class: "small err" }, `Last ${last.what} failed: ${last.detail}`) : null,
+      it.status_detail && !(last && last.detail === it.status_detail) ? el("p", { class: "small err" }, it.status_detail) : null),
+    el("div", { class: "do" }, broken ? btn("Sign in again", relink, { class: "primary" }) : btn("Update now", update), field("Update schedule", select(SCHEDULES, it.schedule || "auto", (v) => save({ schedule: v })))),
+    more);
+}
+async function inviteCard() {
+  const who = S.who, codes = (await call("/admin/invites").catch(() => ({ invites: [] }))).invites.filter((i) => i.name === who);
+  const mins = select([["30", "30 minutes"], ["60", "1 hour"], ["1440", "1 day"], ["10080", "7 days"]], "60", null);
+  const make = () => run(async () => { const r = await call(`/admin/people/${encodeURIComponent(who)}/invite`, "POST", { minutes: parseInt(mins.value) }); S.once["invite:" + who] = r.code; return r; }, "Code made. Copy it now, it is shown once.");
+  const code = S.once["invite:" + who];
+  return el("details", { class: "card", open: !!code || codes.length > 0 || S.open.has("invite"), ontoggle: (e) => S.open[e.target.open ? "add" : "delete"]("invite") }, el("summary", {}, `Let ${who} link banks from another device`), el("div", { class: "opts" },
+    el("p", { class: "muted small" }, `Make a temporary code for ${location.origin}/link. It only lets ${who} link banks, and it stops working when the time is up.`),
+    el("div", { class: "row", style: "align-items:flex-end" }, field("Works for", mins), btn("Make a code", make)),
+    code ? el("div", {}, el("p", { class: "small" }, `Code for ${who}, shown once:`), el("pre", { class: "wrapit" }, code)) : null,
+    codes.map((i) => el("div", { class: "row small" }, `Active code, ${many(i.minutes_left, "minute")} left`, btn("Revoke", () => run(async () => { await call("/admin/invites/" + i.id, "DELETE"); delete S.once["invite:" + who]; return {}; }, "Code revoked."))))));
 }
 
+/* ---------- Firefly III ---------- */
+async function viewFirefly() {
+  const [ff, fa, pol] = await Promise.all([P("api/firefly/status"), P("api/firefly/accounts"), call("/admin/policy")]), who = S.who;
+  const act = (label, path, ok, a) => btn(label, () => run(() => P(path, "POST", {}), ok, label + "…"), a);
+  const url = el("input", { type: "url", placeholder: "https://firefly.example.com", value: ((pol.people || {})[who] || {}).firefly_url || "" }), saved = (pol.firefly_token_set || {})[who];
+  const token = el("input", { type: "password", placeholder: saved ? "Saved. Leave blank to keep it" : "", autocomplete: "new-password" });
+  const connect = el("form", { class: "card", onsubmit: (e) => { e.preventDefault(); if (!url.value.trim() && saved && !confirm(`Disconnect ${who}'s Firefly III? The saved token is removed too.`)) return; run(() => call(`/admin/people/${encodeURIComponent(who)}/firefly`, "PUT", { url: url.value.trim(), token: token.value.trim() }), "Saved. Press Test the connection to check it."); } },
+    el("h3", {}, "Connection"), el("div", { class: "fields" }, field("Firefly III address", url), field("Personal Access Token", token, "In Firefly III: Options, Profile, OAuth. Lasts up to a year. Stored encrypted and never shown again.")),
+    el("div", { class: "row" }, el("button", { type: "submit" }, "Save connection"), ff.configured ? act("Test the connection", "api/firefly/test", (r) => "Connected to Firefly III " + r.version + ".") : null));
+  const out = [head("Firefly III", `Where ${who}'s bank data goes. Each account waits for your approval before anything is sent.`, ff.configured ? act("Send now", "api/firefly/sync", (r) => `Sent ${r.created || 0} new, ${r.updated || 0} changed, ${r.deleted || 0} removed.`, { class: "primary" }) : null)];
+  if (ff.configured) out.push(el("div", { class: "card" + (ff.failed || ff.last_error ? " warn" : "") },
+    el("div", { class: "row" }, el("h3", {}, ff.host), el("span", { class: "pill " + (ff.last_error ? "bad" : "good") }, ff.last_error ? "Has a problem" : "Connected")),
+    el("dl", { class: "facts" }, [["Transactions sent", ff.sent.toLocaleString()], ["Waiting", ff.waiting], ["Failed", ff.failed], ["Accounts to approve", ff.awaiting_approval]].map(([k, v]) => el("div", {}, el("dt", {}, k), el("dd", {}, v)))),
+    el("p", { class: "muted small" }, "Last good send: " + stamp(ff.last_ok)), ff.last_error ? el("p", { class: "err small" }, ff.last_error) : null,
+    ff.failed ? el("div", { class: "row" }, act("Try the failed ones again", "api/firefly/retry", "Tried again.")) : null));
+  if ((fa.accounts || []).length) out.push(el("div", { class: "card" }, el("h3", {}, "Accounts"), fa.error ? el("p", { class: "err small" }, fa.error) : null, accountTable(fa)));
+  else out.push(el("div", { class: "card" }, el("h3", {}, "Accounts"), el("p", { class: "muted" }, "Link a bank first. Its accounts show up here.")));
+  out.push(connect);
+  return out;
+}
+function accountTable(fa) {
+  const who = S.who, people = S.status.workers.map((w) => w.name).filter((n) => n !== who), joint = people.length > 0 || fa.accounts.some((a) => a.id.startsWith("shared:") || a.shared_with);
+  return el("div", { class: "scroll" }, el("table", { class: "stack" }, el("thead", {}, el("tr", {}, ["Bank account", "In Firefly III", ...(joint ? ["Joint with"] : [])].map((h) => el("th", {}, h)))), el("tbody", {}, fa.accounts.map((a) => {
+    const path = "api/firefly/accounts/" + encodeURIComponent(a.id), twins = (a.looks_like || []).map((t) => (fa.accounts.find((x) => x.id === t) || {}).label || t);
+    const cancel = async () => { await draw(); return NOTHING; };          // puts the drop-down back
+    const set = (mode, id) => run(async () => {
+      const body = { mode, ff_id: id };
+      if (twins.length && (mode === "create" || mode === "link")) { if (!confirm(`${a.label} looks like the same bank account as ${twins.join(", ")} (same bank, last digits and name). Plaid sometimes sends one account twice after a bank's re-sign-in. Approving both sends every transaction twice. Approve it anyway?`)) return cancel(); body.confirm_duplicate = true; }
+      if (mode === "monitor") {      // a middleman's own rows leave Firefly III and name the bank charges instead: show what that means first
+        const pv = await P(path + "/monitor-preview");
+        if (!confirm(`Monitor ${pv.account} only?\n\n${pv.removed_from_firefly} of its transactions leave Firefly III (each purchase is already counted on the card or bank that paid).\n${pv.renamed} bank or card charges get the real seller's name and category.\n${pv.bank_unmatched} charges stay as they are (no matching row yet); ${pv.wallet_unmatched} of its own rows have no bank charge and are not counted.`)) return cancel();
+      }
+      return P(path, "PUT", body);
+    }, `${a.label}: saved.`);
+    const opts = [...(a.mode === "pending" ? [["pending", "Not approved yet"]] : []), ["create", a.created ? "Own account, made by the connector" : "Create a new account"], ["skip", "Do not send"], ["monitor", "Monitor only (a middleman like PayPal)"], ...(fa.firefly_accounts || []).map((f) => ["link:" + f.id, "Use: " + f.name])];
+    const pick = select(opts, a.mode === "link" ? "link:" + a.ff_id : a.mode, (v) => v.startsWith("link:") ? set("link", parseInt(v.slice(5))) : set(v), { "aria-label": `Where ${a.label} goes in Firefly III` });
+    const release = () => { if (!confirm(`Send ${a.held} transactions to ${a.label}? Firefly III already has ${a.ff_seen} there. If this bank was removed and linked again, these may be the same transactions under new ids.`)) return; run(() => P(path + "/release", "POST", {}), "Sent.", "Sending…"); };
+    const share = a.id.startsWith("shared:") ? el("span", { class: "small muted" }, "Shared with this person") : select([["", "Only " + who], ...people.map((n) => [n, "Also send to " + n])], a.shared_with || "", (v) => run(() => P("api/shares/" + encodeURIComponent(a.id), "PUT", { peer: v }), v ? `Shared. ${v} must approve it for their own Firefly III.` : "Not shared any more."), { "aria-label": `Who shares ${a.label}` });
+    return el("tr", {}, el("td", {}, el("b", {}, a.label), el("div", { class: "small muted" }, { cash: "Cash account", credit: "Credit card", loan: "Loan", investment: "Investment" }[a.kind] || a.kind),
+        a.mode === "pending" ? el("span", { class: "pill wait" }, "Needs approval") : null,
+        twins.length ? el("div", { class: "small err" }, "Looks like the same account as " + twins.join(", ") + ". Skip one of them.") : null,
+        a.held ? el("div", { class: "small err" }, `${a.held} new transactions are on hold: this account already has ${a.ff_seen} in Firefly III, so they may be copies from a relink. `, btn("Send anyway", release)) : null,
+        a.drift ? el("div", { class: "row", style: "margin-top:6px" }, el("span", { class: "pill bad" }, "Balance differs"), btn("Match balance", () => run(() => P(path + "/rebalance", "POST", {}), (r) => r.changed ? "Balances now match." : "Already matching."), { title: "Move the opening balance in Firefly III so it matches the bank. No transaction is invented." })) : null),
+      el("td", {}, pick), joint ? el("td", {}, share) : null);
+  }))));
+}
+
+/* ---------- Activity ---------- */
+async function viewActivity() {
+  const rows = (await P("api/plaid/log?limit=100")).log || [];
+  return [head("Activity", `Every bank update and every send to Firefly III for ${S.who}, newest first. Counts and error codes only, never amounts.`),
+    el("div", { class: "card" }, rows.length ? el("div", { class: "scroll" }, el("table", { class: "stack" }, el("thead", {}, el("tr", {}, ["When", "Where", "What", "Result"].map((h) => el("th", {}, h)))),
+      el("tbody", {}, rows.map((l) => el("tr", {}, el("td", { class: "muted small num", style: "white-space:nowrap" }, new Date(l.at * 1000).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })), el("td", {}, l.what === "firefly" ? "Firefly III" : l.institution || "Unknown bank"), el("td", {}, l.what === "firefly" ? "send" : l.what),
+        el("td", {}, el("span", { class: "pill " + (l.ok ? "good" : "bad") }, l.ok ? "OK" : "Failed"), " ", l.detail || "")))))) : el("p", { class: "muted" }, "Nothing yet. Bank updates and sends show here from now on."))];
+}
+
+/* ---------- Cost and limits ---------- */
+const numOr = (x) => x.value.trim() === "" ? "" : Number(x.value);
+/* Save some defaults without touching the others: read what is saved now, change only these. */
+async function saveDefaults(patch) {
+  const d = { ...((await call("/admin/policy")).default || {}) };
+  for (const [k, v] of Object.entries(patch)) { if (v !== "") d[k] = v; else if (k === "plaid_redirect_url") d[k] = ""; else delete d[k]; }
+  return call("/admin/policy", "PUT", { default: d });
+}
+async function viewCost() {
+  const pol = await call("/admin/policy"), d = pol.default || {}, mine = pol.people || {}, bi = pol.built_in, rows = S.status.workers;
+  const number = (v, ph, step, label) => el("input", { type: "number", min: "0", step: step || "1", placeholder: ph, value: v ?? "", "aria-label": label });
+  const budget = number(d.plaid_budget_month, String(bi.plaid_budget_month), "0.01"), cap = number(d.plaid_daily_cap, String(bi.plaid_daily_cap)), gap = number(d.plaid_min_minutes, String(bi.plaid_min_minutes));
+  const rec = select([["", "Default (on)"], ["on", "On"], ["off", "Off"]], d.plaid_use_recurring || "");
+  const per = rows.map((g) => ({ n: g.name, b: number((mine[g.name] || {}).plaid_budget_month, "same", "0.01", "Budget for " + g.name), c: number((mine[g.name] || {}).plaid_daily_cap, "same", "1", "Daily call cap for " + g.name) }));
+  const save = () => run(async () => {
+    const people = {};
+    for (const [n, o] of Object.entries((await call("/admin/policy")).people || {})) people[n] = { ...o };
+    for (const p of per) { const o = people[p.n] ||= {}; for (const [k, x] of [["plaid_budget_month", p.b], ["plaid_daily_cap", p.c]]) { const v = numOr(x); if (v === "") delete o[k]; else o[k] = v; } }
+    await saveDefaults({ plaid_budget_month: numOr(budget), plaid_daily_cap: numOr(cap), plaid_min_minutes: numOr(gap), plaid_use_recurring: rec.value });
+    return call("/admin/policy", "PUT", { people });
+  }, "Saved. It takes effect within five minutes.");
+  const total = rows.reduce((a, g) => a + ((g.plaid || {}).est_monthly_cost || 0), 0), banks = rows.reduce((a, g) => a + ((g.plaid || {}).items || 0), 0), calls = rows.reduce((a, g) => a + ((g.plaid || {}).calls_today || 0), 0);
+  return [head("Cost and limits", "What Plaid is expected to charge, and the limits that keep it there. The app cannot go over them."),
+    el("div", { class: "card" }, el("dl", { class: "facts" }, [["Estimated each month", usd(total)], ["Banks linked", banks], ["Calls to Plaid today", calls]].map(([k, v]) => el("div", {}, el("dt", {}, k), el("dd", {}, v)))),
+      el("p", { class: "muted small" }, "Estimated at Plaid's list prices per bank per month: Transactions $0.30, Recurring $0.15, Investments $0.18, Liabilities $0.20. Most calls are free.")),
+    el("form", { class: "card", onsubmit: (e) => { e.preventDefault(); save(); } }, el("h3", {}, "Limits for each person"),
+      el("div", { class: "fields" }, field("Budget ($ a month)", budget), field("Calls a day", cap), field("Minutes between updates", gap, "The shortest time before a bank is asked again."), field("Plaid's recurring detection", rec)),
+      el("div", { class: "scroll" }, el("table", { class: "stack" }, el("thead", {}, el("tr", {}, ["Person", "Banks", "Estimate", "Budget now", "Calls today", "Own budget ($)", "Own calls a day"].map((h, i) => el("th", i && i < 5 ? { class: "n" } : {}, h)))),
+        el("tbody", {}, rows.map((g, i) => { const p = g.plaid || {}, na = p.items == null; return el("tr", {}, el("td", {}, el("b", {}, g.name)), el("td", { class: "n", "data-l": "Banks" }, na ? "?" : p.items), el("td", { class: "n", "data-l": "Estimate" }, na ? "?" : usd(p.est_monthly_cost)), el("td", { class: "n", "data-l": "Budget now" }, na ? "?" : usd(p.budget)), el("td", { class: "n", "data-l": "Calls today" }, na ? "?" : `${p.calls_today} of ${p.daily_cap}`), el("td", { "data-l": "Own budget ($)" }, per[i].b), el("td", { "data-l": "Own calls a day" }, per[i].c)); })))),
+      el("p", { class: "muted small" }, "Leave a box empty to use the default."), el("div", { class: "row" }, el("button", { class: "primary", type: "submit" }, "Save limits")))];
+}
+
+/* ---------- Settings ---------- */
+async function viewSettings() {
+  const [pol, orb] = await Promise.all([call("/admin/policy"), call("/admin/orb").catch(() => ({ keys: [] }))]), d = pol.default || {};
+  const id = el("input", { value: d.plaid_client_id || "", autocomplete: "off" }), secret = el("input", { type: "password", placeholder: pol.plaid_secret_set ? "Saved. Leave blank to keep it" : "", autocomplete: "new-password" });
+  const env = select([["sandbox", "Sandbox (test banks)"], ["production", "Production (real banks)"]], d.plaid_env || "sandbox");
+  const keys = el("form", { class: "card", onsubmit: (e) => { e.preventDefault(); const patch = { plaid_env: env.value }; if (id.value.trim()) patch.plaid_client_id = id.value.trim(); if (secret.value.trim()) patch.plaid_secret = secret.value.trim(); run(() => saveDefaults(patch), "Plaid keys saved. They take effect within five minutes."); } },
+    el("h3", {}, "Plaid keys"), el("p", { class: "muted small" }, "From dashboard.plaid.com, Developers, Keys. Used for everyone here. Stored on this server; the secret is never shown again."),
+    el("div", { class: "fields" }, field("Client ID", id), field("Secret", secret), field("Environment", env)),
+    el("div", { class: "row" }, el("button", { type: "submit" }, "Save keys"), pol.plaid_secret_set ? btn("Test the keys", () => run(() => call("/admin/plaid/test", "POST"), (r) => `Plaid accepted the keys (${r.env}).`, "Asking Plaid…")) : null));
+  const pub = el("input", { type: "url", placeholder: "https://bank.example.com", value: d.public_url || "" }), back = el("input", { type: "url", placeholder: "Same as the public address", value: d.plaid_redirect_url || "" });
+  const w = S.status.workers.map((g) => g.plaid || {}), live = w.reduce((a, p) => a + (p.webhook_banks || 0), 0), banks = w.reduce((a, p) => a + (p.items || 0), 0);
+  const address = el("form", { class: "card", onsubmit: (e) => { e.preventDefault(); run(() => saveDefaults({ public_url: pub.value.trim(), plaid_redirect_url: back.value.trim() }), "Addresses saved."); } },
+    el("div", { class: "row" }, el("h3", {}, "Live updates from Plaid"), el("span", { class: "pill " + (d.public_url ? "good" : "wait") }, d.public_url ? `${live} of ${many(banks, "bank")} live` : "Off")),
+    el("p", { class: "muted small" }, "With a public address, Plaid says when a bank has news, so banks are asked less often. Every message's signature is checked. Banks with their own sign-in page also need it."),
+    el("div", { class: "fields" }, field("Public address", pub), field("Return address after a bank sign-in", back, "Only if it differs from the public address.")), el("div", { class: "row" }, el("button", { type: "submit" }, "Save addresses")));
+  return [head("Settings", "Plaid keys, addresses, people and read-only keys."), keys, address, peopleCard(), orbCard(orb), callsCard()];
+}
 const b64 = () => { const a = crypto.getRandomValues(new Uint8Array(32)); return btoa(String.fromCharCode(...a)).replace(/\+/g, "-").replace(/\//g, "_"); };   // a Fernet key; made here, so the gateway never sees it
 const envFor = (secret) => `INTERNAL_SECRET=${secret}
 CONNECTOR_SECRET=${b64()}
@@ -54,214 +321,80 @@ const composeFor = (n) => `services:
     networks: [edge, egress]
     restart: unless-stopped
 `;
-const res = el("div");                                    // kept across refreshes so a just-issued login token is not wiped
-function renderPeople(rows) {
-  everyone = rows.map((g) => g.name);
-  const box = $("#people"), note = el("p", { class: "small muted" });
-  const add = el("form", { class: "row" }, el("input", { id: "pn", placeholder: "new person's name, e.g. bob", pattern: "[a-z][a-z0-9\\-]{0,30}", required: "", style: "flex:1;min-width:200px" }), el("input", { id: "pp", type: "password", placeholder: "their password (12+ characters; empty = a random token)", autocomplete: "new-password", minlength: "12", style: "flex:1;min-width:240px" }), el("button", { class: "primary", type: "submit" }, "Add person"));
-  add.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    try {
-      const r = await call("/admin/people", "POST", { name: $("#pn").value.trim(), password: $("#pp").value });
-      const file = composeFor(r.name), env = envFor(r.internal_secret);
-      res.replaceChildren(el("p", {}, el("b", {}, r.name + " is registered.")), r.password_set ? el("p", { class: "small" }, "They sign in with the password you just set (only a salted hash of it is kept). They can change it under Settings, General.") : [el("p", { class: "small" }, "Give them this login token. It is shown once and is not stored: "), el("pre", { style: "white-space:pre-wrap;word-break:break-all;margin:0" }, r.login_token)],
-        el("p", { class: "small" }, "Their own container still has to be started once (this page cannot start Docker). First save their keys as .secrets/" + r.name + ".worker.env (keep it private):"), el("pre", { style: "overflow:auto;background:var(--bg);padding:10px;border-radius:8px;font-size:.8rem" }, env),
-        el("p", { class: "small" }, "Then save this as docker-compose." + r.name + ".yml next to your other compose file (it holds no secrets):"), el("pre", { style: "overflow:auto;background:var(--bg);padding:10px;border-radius:8px;font-size:.8rem" }, file),
-        el("p", { class: "small" }, "Then run:"), el("pre", { style: "overflow:auto;background:var(--bg);padding:10px;border-radius:8px;font-size:.8rem" }, `chmod 600 .secrets/${r.name}.worker.env\nmkdir -p data/${r.name}/db && sudo chown -R 10001:10001 data/${r.name} && chmod 700 data/${r.name}\ndocker compose -f docker-compose.generated.yml -f docker-compose.${r.name}.yml up -d --build`),
-        el("p", { class: "small muted" }, "The encryption key in that file was made in your browser, so the gateway never sees it. Back the file up: losing it means re-linking their banks. Once the container is up they sign in at the normal address with their name and token."));
-      $("#pn").value = ""; $("#pp").value = ""; show();
-    } catch (err) { note.textContent = err.message; note.className = "small err"; }
-  });
-  box.replaceChildren(el("h2", { style: "margin:0 0 6px;font-size:1.1rem" }, "People"), el("p", { class: "small muted" }, "Everyone on this gateway. A person you add here can link with the others from their own Family links tab."),
-    el("table", {}, el("tbody", {}, rows.map((g) => el("tr", {}, el("td", {}, g.name), el("td", { class: "small muted" }, g.added_here ? "added here" : "from people.yaml"),
-      el("td", { class: "n", style: "white-space:nowrap" }, (() => { const m = el("button", { type: "button" }, "Manage"); m.addEventListener("click", () => { who = g.name; renderPerson(); document.getElementById('person').scrollIntoView({ behavior: 'smooth' }); }); return m; })(), " ", g.added_here ? (() => { const b = el("button", {}, "Remove"); b.addEventListener("click", async () => { if (!confirm("Remove " + g.name + " from the gateway? Their container keeps its data; they just cannot sign in or link.")) return; try { await call("/admin/people/" + encodeURIComponent(g.name), "DELETE"); show(); } catch (err) { note.textContent = err.message; note.className = "small err"; } }); return b; })() : ""))))),
-    el("div", { style: "margin-top:12px" }, add), note, res);
-  box.hidden = false;
+function newPersonSteps(r) {
+  return el("div", { class: "opts" }, el("h3", {}, r.name + " is registered. Three steps are left"),
+    r.password_set ? el("p", { class: "small" }, "They sign in with the password you just set. Only a salted hash of it is kept.") : [el("p", { class: "small" }, "Give them this login token. It is shown once and is not stored:"), el("pre", { class: "wrapit" }, r.login_token)],
+    el("p", { class: "small" }, `1. Save their keys as .secrets/${r.name}.worker.env. Keep it private and back it up: losing it means linking their banks again.`), el("pre", {}, r.env),
+    el("p", { class: "small" }, `2. Save this as docker-compose.${r.name}.yml next to your other compose file. It holds no secrets.`), el("pre", {}, composeFor(r.name)),
+    el("p", { class: "small" }, "3. Start their container (this page cannot start Docker):"), el("pre", {}, `chmod 600 .secrets/${r.name}.worker.env\nmkdir -p data/${r.name}/db && sudo chown -R 10001:10001 data/${r.name} && chmod 700 data/${r.name}\ndocker compose -f docker-compose.generated.yml -f docker-compose.${r.name}.yml up -d --build`),
+    el("p", { class: "small muted" }, "The encryption key was made in your browser, so the gateway never sees it."));
+}
+function peopleCard() {
+  const name = el("input", { placeholder: "bob", pattern: "[a-z][a-z0-9\\-]{0,30}", required: true, title: "Small letters, digits and dashes" }), pass = el("input", { type: "password", autocomplete: "new-password", minlength: "12" });
+  const remove = (n) => { if (!confirm(`Remove ${n} from the gateway? Their container keeps its data; they just cannot sign in or link.`)) return; run(async () => { await call("/admin/people/" + encodeURIComponent(n), "DELETE"); if (S.who === n) S.who = null; await loadStatus(); return {}; }, `${n} is removed.`); };
+  const add = (e) => { e.preventDefault(); run(async () => { const r = await call("/admin/people", "POST", { name: name.value.trim(), password: pass.value }); S.once.person = { ...r, env: envFor(r.internal_secret) }; await loadStatus(); return r; }, (r) => `${r.name} is registered. Finish the steps under People.`); };
+  return el("form", { class: "card", onsubmit: add }, el("h3", {}, "People"),
+    el("table", {}, el("tbody", {}, S.status.workers.map((g) => el("tr", {}, el("td", {}, el("b", {}, g.name), el("div", { class: "small muted" }, g.added_here ? "Added here" : "From people.yaml")), el("td", {}, el("span", { class: "pill " + (g.up ? "good" : "bad") }, g.up ? "Running" : "Not answering")), el("td", { class: "n" }, g.added_here ? btn("Remove", () => remove(g.name)) : null))))),
+    el("div", { class: "fields" }, field("New person's name", name), field("Their password", pass, "12 characters or more. Empty makes a random token.")), el("div", { class: "row" }, el("button", { type: "submit" }, "Add person")),
+    S.once.person ? newPersonSteps(S.once.person) : null);
+}
+function orbCard(d) {
+  const name = el("input", { value: "Pondering Orb", required: true });
+  return el("form", { class: "card", onsubmit: (e) => { e.preventDefault(); run(async () => { const r = await call("/admin/orb/key", "POST", { name: name.value.trim() }); S.once.orb = r.key; return r; }, "Key made. Copy it now, it is shown once."); } }, el("h3", {}, "Pondering Orb"),
+    el("p", { class: "muted small" }, "A read-only key for the summary each person chose to share. It never shows transactions and cannot change anything."),
+    d.keys.length ? el("table", {}, el("tbody", {}, d.keys.map((k) => el("tr", {}, el("td", {}, el("b", {}, k.name), el("div", { class: "small muted" }, "Made " + k.created)), el("td", { class: "n" }, btn("Revoke", () => { if (confirm("Revoke this key? The Orb stops getting data until you give it a new one.")) run(() => call("/admin/orb/key/" + k.id, "DELETE"), "Key revoked."); })))))) : el("p", { class: "small muted" }, d.from_config ? `${many(d.from_config, "key")} from the config file.` : "No key yet."),
+    el("div", { class: "row", style: "align-items:flex-end" }, field("Key name", name), el("button", { type: "submit" }, "Make a key")),
+    S.once.orb ? el("div", { class: "opts" }, el("p", { class: "small" }, "Copy this key now. It is shown once and only its hash is kept:"), el("pre", { class: "wrapit" }, S.once.orb), el("p", { class: "small muted" }, "In Pondering Orb set GOBLIN_ORB_KEY to it and point the widget at this gateway (inside Docker: http://gateway:8000).")) : null);
+}
+function callsCard() {
+  const d = S.status, get = (g, k, f = "calls") => ((g.calls || {})[k] || {})[f] || 0;
+  return el("details", { class: "card", open: S.open.has("calls"), ontoggle: (e) => S.open[e.target.open ? "add" : "delete"]("calls") }, el("summary", {}, "Request counts"), el("div", { class: "opts" },
+    el("div", { class: "scroll" }, el("table", {}, el("thead", {}, el("tr", {}, ["Person", "App", "Token", "Webhooks", "Errors"].map((h, i) => el("th", i ? { class: "n" } : {}, h)))), el("tbody", {}, d.workers.map((g) => el("tr", {}, el("td", {}, g.name), ["app", "api_token", "webhook"].map((k) => el("td", { class: "n" }, get(g, k))), el("td", { class: "n" }, ["app", "api_token", "webhook"].reduce((a, k) => a + get(g, k, "client_errors") + get(g, k, "server_errors"), 0))))))),
+    el("p", { class: "muted small" }, `${many(d.total.calls, "call")} in the last ${many(Math.round(d.since_seconds / 60), "minute")}: ${d.total.client_errors} refused or invalid, ${many(d.total.server_errors, "server error")}, ${d.orb.calls || 0} from the Orb. The gateway keeps no log of requests: no addresses, search terms, tokens or contents.`),
+    el("div", { class: "row" }, btn("Clear counts", () => run(async () => { await call("/admin/reset", "POST"); await loadStatus(); return {}; }, "Counts cleared.")))));
 }
 
-const usd = (n) => n == null ? "none" : "$" + Number(n).toFixed(2);
-async function renderPlaid(rows) {
-  const box = $("#plaid"), pol = await call("/admin/policy"), note = el("p", { class: "small muted" }), bi = pol.built_in;
-  const inp = (id, ph, v, step) => el("input", { id, type: "number", min: "0", step: step || "1", placeholder: ph, value: v ?? "", style: "width:110px" });
-  const dflt = pol.default || {}, mine = pol.people || {};
-  const fD = { b: inp("pd-b", "$" + bi.plaid_budget_month, dflt.plaid_budget_month, "0.01"), c: inp("pd-c", String(bi.plaid_daily_cap), dflt.plaid_daily_cap), m: inp("pd-m", String(bi.plaid_min_minutes), dflt.plaid_min_minutes) };
-  const kid = el("input", { id: "pk-i", placeholder: "Client ID", value: dflt.plaid_client_id || "", autocomplete: "off", style: "min-width:220px" }), ksec = el("input", { id: "pk-s", type: "password", placeholder: pol.plaid_secret_set ? "saved, leave blank to keep" : "Secret", autocomplete: "new-password", style: "min-width:220px" });
-  const kenv = el("select", { id: "pk-e" }, el("option", { value: "sandbox" }, "Sandbox (fake banks)"), el("option", { value: "production" }, "Production (real banks)")); kenv.value = dflt.plaid_env || "sandbox";
-  const kred = el("input", { id: "pk-r", type: "url", placeholder: "optional, if different from the public address", value: dflt.plaid_redirect_url || "", style: "min-width:260px" });
-  const ktest = el("button", { type: "button" }, "Test the keys");
-  ktest.addEventListener("click", async () => { try { const r = await call("/admin/plaid/test", "POST"); note.textContent = `Plaid accepted the keys (${r.env}).`; note.className = "small"; } catch (e) { note.textContent = e.message; note.className = "small err"; } });
-  const pub = el("input", { id: "pd-u", type: "url", placeholder: "https://bank.example.com", value: dflt.public_url || "", style: "min-width:260px" });
-  const rec = el("select", { id: "pd-r" }, el("option", { value: "" }, "default (on)"), el("option", { value: "on" }, "on"), el("option", { value: "off" }, "off")); rec.value = dflt.plaid_use_recurring || "";
-  const per = rows.map((g) => ({ n: g.name, b: inp("pp-b-" + g.name, "default", (mine[g.name] || {}).plaid_budget_month, "0.01"), c: inp("pp-c-" + g.name, "default", (mine[g.name] || {}).plaid_daily_cap),
-    fu: el("input", { id: "pf-u-" + g.name, type: "url", placeholder: "https://firefly.example.com", value: (mine[g.name] || {}).firefly_url || "", style: "min-width:200px" }),
-    ft: el("input", { id: "pf-t-" + g.name, type: "password", placeholder: (pol.firefly_token_set || {})[g.name] ? "saved, leave blank to keep" : "Personal Access Token", autocomplete: "new-password", style: "min-width:200px" }) }));
-  const num = (x) => x.value.trim() === "" ? "" : Number(x.value);
-  const save = el("button", { class: "primary", type: "button" }, "Save limits");
-  save.addEventListener("click", async () => {
-    const people = {}; for (const p of per) { const o = {}; if (p.b.value.trim() !== "") o.plaid_budget_month = num(p.b); if (p.c.value.trim() !== "") o.plaid_daily_cap = num(p.c); if (p.fu.value.trim() !== "") o.firefly_url = p.fu.value.trim(); if (p.ft.value.trim() !== "") o.firefly_token = p.ft.value.trim(); if (Object.keys(o).length || (pol.firefly_token_set || {})[p.n]) people[p.n] = o; }
-    const d = {}; if (fD.b.value.trim() !== "") d.plaid_budget_month = num(fD.b); if (fD.c.value.trim() !== "") d.plaid_daily_cap = num(fD.c); if (fD.m.value.trim() !== "") d.plaid_min_minutes = num(fD.m); if (rec.value) d.plaid_use_recurring = rec.value; if (pub.value.trim()) d.public_url = pub.value.trim(); if (kid.value.trim()) d.plaid_client_id = kid.value.trim(); if (ksec.value.trim()) d.plaid_secret = ksec.value.trim(); d.plaid_env = kenv.value; if (kred.value.trim()) d.plaid_redirect_url = kred.value.trim();
-    try { await call("/admin/policy", "PUT", { default: d, people }); note.textContent = "Saved. Each worker picks it up within five minutes."; note.className = "small"; } catch (e) { note.textContent = e.message; note.className = "small err"; }
-  });
-  const total = rows.reduce((a, g) => a + ((g.plaid || {}).est_monthly_cost || 0), 0);
-  box.replaceChildren(el("h2", { style: "margin:0 0 6px;font-size:1.1rem" }, "Plaid limits"),
-    el("p", { class: "small muted" }, "These are enforced by every worker and cannot be raised from inside the app. Empty = the built-in default. Budget is each person's own monthly maximum for Plaid (estimated at list price). Plaid bills you the combined total of everyone."),
-    el("p", { class: "small muted" }, "Plaid keys for everyone on this server, entered once (from dashboard.plaid.com, Developers, Keys). They are sent to each worker, which keeps them encrypted; the secret is never shown again. Leave these empty to let each person enter their own."),
-    el("div", { class: "row" }, kid, ksec, kenv, ktest),
-    el("div", { class: "row" }, el("label", { class: "small" }, "Public address (https) ", pub),
-      el("label", { class: "small" }, "Sign-in return address ", kred),
-      el("span", { class: "small muted" }, "The address Plaid can reach (a domain, a Cloudflare Tunnel or Tailscale Funnel). Set it and every bank gets webhooks: Plaid tells the app when there is news, so banks are only polled weekly as a safety net, and the sign-in return for OAuth banks works.")),
-    el("div", { class: "row" }, el("label", { class: "small" }, "Budget per person ($/month) ", fD.b), el("label", { class: "small" }, "Daily call cap ", fD.c), el("label", { class: "small" }, "Ask a bank at most every (minutes) ", fD.m), el("label", { class: "small" }, "Plaid recurring detection ", rec)),
-    el("p", { class: "small muted" }, "Built-in: $5 a month, 300 calls a day, every 180 minutes. Most calls are free; Plaid bills per bank per month (Transactions $0.30, Recurring $0.15, Investments Holdings $0.18)."),
-    el("table", {}, el("thead", {}, el("tr", {}, ["Person", "Banks", "Estimated / month", "Their budget", "Calls today", "Webhooks live", "Own budget", "Own daily cap"].map((h, i) => el("th", i > 0 && i < 6 ? { class: "n" } : {}, h)))),
-      el("tbody", {}, rows.map((g, i) => { const p = g.plaid || {}; return el("tr", {}, el("td", {}, g.name), el("td", { class: "n" }, p.items ?? "?"), el("td", { class: "n" }, p.est_monthly_cost == null ? "?" : usd(p.est_monthly_cost)), el("td", { class: "n" }, p.budget == null ? "none" : usd(p.budget)), el("td", { class: "n" }, p.calls_today == null ? "?" : `${p.calls_today} / ${p.daily_cap}`), el("td", { class: "n" }, p.items == null ? "?" : p.webhook_set ? `${p.webhook_banks} of ${p.items}` : "not set up"), el("td", {}, per[i].b), el("td", {}, per[i].c)); }))),
-    el("p", { class: "small muted" }, `Everyone together: about ${usd(total)} a month. Counts only; nothing about what is in anyone's accounts.`),
-    el("h2", { style: "margin:14px 0 4px;font-size:1.05rem" }, "Firefly III for each person"),
-    el("p", { class: "small muted" }, "Each person's bank data is pushed into their own Firefly III. Enter that person's Firefly III address and a Personal Access Token (in Firefly III: Options, Profile, OAuth, Personal Access Tokens; they last at most a year). The token is sent to that person's container, kept encrypted there, and never shown again. They see it as set by you."),
-    el("table", {}, el("thead", {}, el("tr", {}, ["Person", "Firefly III address", "Token", "Sent / failed / waiting", "Last good push"].map((h) => el("th", {}, h)))),
-      el("tbody", {}, rows.map((g, i) => { const f = (g.plaid || {}).firefly || {}; return el("tr", {}, el("td", {}, g.name), el("td", {}, per[i].fu), el("td", {}, per[i].ft), el("td", { class: "small" }, f.configured ? `${f.sent} / ${f.failed} / ${f.waiting}${f.problem ? " (problem)" : ""}` : "not set up"), el("td", { class: "small muted" }, f.last_ok ? f.last_ok.slice(0, 16).replace("T", " ") : "never")); }))),
-    el("div", { class: "row" }, save), note);
-  box.hidden = false;
+/* ---------- the page around them ---------- */
+async function loadStatus() {
+  S.status = await call("/admin/status");
+  const names = S.status.workers.map((w) => w.name);
+  if (!names.includes(S.who)) S.who = names[0] || null;
+  $("#who").replaceChildren(...names.map((n) => el("option", { value: n }, n))); $("#who").value = S.who || "";
 }
-const orbRes = el("div");
-async function renderOrb() {
-  const box = $("#orb"), d = await call("/admin/orb"), note = el("p", { class: "small muted" });
-  const name = el("input", { id: "ok-n", placeholder: "name, e.g. Pondering Orb", value: "Pondering Orb", style: "flex:1;min-width:200px" }), go = el("button", { class: "primary", type: "button" }, "Make a key");
-  go.addEventListener("click", async () => {
-    try { const r = await call("/admin/orb/key", "POST", { name: name.value.trim() });
-      orbRes.replaceChildren(el("p", { class: "small" }, "Copy this key now. It is shown once and only its hash is kept:"), el("pre", { style: "white-space:pre-wrap;word-break:break-all;margin:0" }, r.key),
-        el("p", { class: "small muted" }, "In Pondering Orb set GOBLIN_ORB_KEY to this key and point its plaid-firefly-connector widget at this gateway's address (inside Docker: http://gateway:8000, from another machine: this server's address). The Orb calls GET /api/v1/summary."));
-      renderOrb(); } catch (e) { note.textContent = e.message; note.className = "small err"; } });
-  box.replaceChildren(el("h2", { style: "margin:0 0 6px;font-size:1.1rem" }, "Pondering Orb"),
-    el("p", { class: "small muted" }, "A read-only key lets the Pondering Orb read the summary each person has chosen to share (Settings, Sharing). It can never see transactions or change anything. Revoke it here any time."),
-    d.keys.length ? el("table", {}, el("tbody", {}, d.keys.map((k) => el("tr", {}, el("td", {}, k.name), el("td", { class: "small muted" }, "made " + k.created), el("td", { class: "n" }, (() => { const b = el("button", {}, "Revoke"); b.addEventListener("click", async () => { if (!confirm("Revoke this key? The Orb stops getting data until you give it a new one.")) return; try { await call("/admin/orb/key/" + k.id, "DELETE"); renderOrb(); } catch (e) { note.textContent = e.message; note.className = "small err"; } }); return b; })())))))
-      : el("p", { class: "small muted" }, d.from_config ? `${d.from_config} key from the config file is active.` : "No key yet."),
-    el("div", { class: "row", style: "margin-top:10px" }, name, go), orbRes, note);
-  box.hidden = false;
+let turn = 0;
+async function draw() {
+  const mine = ++turn, [, , view] = TABS.find((t) => t[0] === S.tab), personal = ["banks", "firefly", "activity"].includes(S.tab);
+  $("#tabs").replaceChildren(...TABS.map(([k, t]) => btn(t, () => go(k), { "aria-current": k === S.tab ? "page" : null })));
+  $("#whobox").hidden = !personal || S.status.workers.length < 2;
+  let kids;
+  try { kids = personal && !S.who ? [head("Nobody here yet", "Add a person under Settings first.")] : await view(); }
+  catch (e) { if (e.signin) return signOut(e.message); kids = [head(TABS.find((t) => t[0] === S.tab)[1]), el("div", { class: "card warn" }, el("p", { class: "err" }, e.message), el("div", { class: "row" }, btn("Try again", () => draw())))]; }
+  if (mine === turn) $("#view").replaceChildren(...kids.flat(2).filter(Boolean));          // an older, slower answer never replaces a newer page
 }
-
-/* ---------- one person: their bank links and their Firefly III connection, run from here ---------- */
-let who = null, everyone = [];
-const pmsg = el("div", { class: "status small", role: "status" });     // what the last button did, kept next to the buttons
-const ago = (t) => { if (!t) return "never"; const m = Math.round((Date.now() / 1000 - t) / 60); return m < 1 ? "just now" : m < 60 ? m + " min ago" : m < 1440 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " days ago"; };
-const pullMsg = (r) => (r.ok ? `Pulled: ${r.added} new, ${r.modified} changed, ${r.removed} removed. ` : `The bank pull failed: ${r.error}. `) + (r.firefly.skipped ? "Firefly III is not set up." : r.firefly.ok ? `Firefly III: ${r.firefly.sent} sent.` : "Sending to Firefly III failed; see the log below.");
-const P = (path, method = "GET", body) => call(`/admin/p/${encodeURIComponent(who)}/${path}`, method, body);
-const loadPlaid = () => new Promise((ok, no) => { if (window.Plaid) return ok(); const sc = document.createElement("script"); sc.src = "https://cdn.plaid.com/link/v2/stable/link-initialize.js"; sc.onload = ok; sc.onerror = no; document.head.append(sc); });
-const linkEvent = (itemId, outcome, err, meta) => { err = err || {}; meta = meta || {}; P("api/plaid/link-event", "POST", { item_id: itemId || "", outcome, institution: (meta.institution || {}).name || "", error_code: err.error_code || "", error_type: err.error_type || "", error_message: err.error_message || "", display_message: err.display_message || "", status: meta.status || "", link_session_id: meta.link_session_id || "", request_id: meta.request_id || err.request_id || "" }).catch(() => {}); };
-async function openLink(itemId, resume) {
-  await loadPlaid();
-  let token;
-  if (resume) { const s = JSON.parse(localStorage.getItem("gb_link") || "{}"); token = s.token; who = s.who; itemId = s.item || null; }
-  else { token = (await P("plaid/link-token" + (itemId ? "?item_id=" + encodeURIComponent(itemId) : ""), "POST", {})).link_token; localStorage.setItem("gb_link", JSON.stringify({ token, who, item: itemId || "" })); }
-  if (!token) throw new Error("This sign-in expired. Press Link a bank again.");
-  const tell = (t, bad) => { pmsg.textContent = t; pmsg.className = "status small " + (bad ? "err" : "ok"); };
-  const cfg = { token, onExit: (err, meta) => { linkEvent(itemId, "exit", err, meta); if (err) tell(err.display_message || err.error_message || "Linking stopped", true); },
-    onSuccess: async (pt, meta) => { localStorage.removeItem("gb_link"); linkEvent(itemId, "success", null, meta);
-      try { if (itemId) { tell("Relinked. Pulling the bank now…"); const r = await P("api/plaid/items/" + encodeURIComponent(itemId) + "/pull", "POST", {}); tell("Relinked. " + pullMsg(r), !r.ok); }
-        else { const r = await P("plaid/exchange", "POST", { public_token: pt, institution: (meta.institution || {}).name || "" }); tell(`Linked ${(meta.institution || {}).name || "the bank"}. ${(r.sync || {}).added || 0} transactions pulled and sent on to Firefly III.`); }
-        renderPerson(); } catch (e) { tell(e.message, true); renderPerson(); } } };
-  if (resume) cfg.receivedRedirectUri = location.href;
-  window.Plaid.create(cfg).open();
+function go(tab) { S.tab = tab; history.replaceState(null, "", "#" + tab); say(""); draw(); }
+async function signIn(token) {
+  S.token = token; await loadStatus();
+  sessionStorage.setItem("gb_admin", token); $("#signin").hidden = true; $("#app").hidden = false; $("#tok").value = ""; $("#msg").textContent = "";
+  await draw();
 }
-async function renderPerson() {
-  const box = $("#person");
-  if (!who) { box.hidden = true; return; }
-  const note = el("p", { class: "small muted" });
-  const say = (t, bad) => { pmsg.textContent = t; pmsg.className = "status small " + (bad ? "err" : "ok"); };
-  let st, ff, fa, pol0 = {}, plog = { log: [] };
-  try { [st, ff, fa, pol0, plog] = await Promise.all([P("api/status"), P("api/firefly/status"), P("api/firefly/accounts"), call("/admin/policy"), P("api/plaid/log?limit=40").catch(() => ({ log: [] }))]); }
-  catch (e) { box.replaceChildren(el("h2", { style: "margin:0 0 6px;font-size:1.1rem" }, who), el("p", { class: "small err" }, e.message)); box.hidden = false; return; }
-  const plaid = st.plaid || {}, run = async (fn, ok, busy) => { if (busy) say(busy); try { const r = await fn(); const t = typeof ok === "function" ? ok(r) : ok; say(t, r && r.ok === false); await renderPerson(); } catch (e) { say(e.message, true); } };
-  const lastOf = (id) => (plog.log || []).find((l) => l.item_id === id && l.what !== "refresh");
-  const sel = (opts, cur, onchange) => { const s = el("select", {}, opts.map(([v, t]) => el("option", { value: v }, t))); s.value = cur; s.addEventListener("change", () => onchange(s.value)); return s; };
-  const SCH = [["auto", "Automatic"], ["15m", "Every 15 minutes"], ["3h", "Every 3 hours"], ["12h", "Every 12 hours"], ["daily", "Daily"], ["weekly", "Weekly"], ["biweekly", "Every 2 weeks"], ["monthly", "Monthly"], ["manual", "Only when pulled by hand"]];
-  const link = el("button", { class: "primary", type: "button" }, "Link a bank"); link.addEventListener("click", () => run(() => openLink(null), "Plaid Link opened."));
-  const pull = el("button", { type: "button" }, "Pull all banks now"); pull.addEventListener("click", () => run(() => P("sync", "POST", {}), (r) => { const b = r.plaid || [], bad = b.filter((x) => x.error); return `${b.length - bad.length} of ${b.length} banks pulled` + (bad.length ? `; failed: ${bad.length} (see each bank)` : "") + (r.plaid_error ? `. Plaid: ${r.plaid_error}` : "") + (r.firefly && r.firefly.errors ? `. Firefly III: ${r.firefly.errors} failed` : r.firefly && r.firefly.created != null ? `. Firefly III: ${r.firefly.created} sent.` : "."); }, "Pulling every bank…"));
-  const banks = (plaid.items || []).length ? el("table", {}, el("tbody", {}, plaid.items.map((it) => {
-    const upd = (patch) => run(() => P("api/plaid/items/" + encodeURIComponent(it.item_id), "PUT", patch), "Saved.");
-    const rel = el("button", { type: "button", title: "Sign in to the bank again (keeps its history and its Firefly III accounts)" }, "Relink"); rel.addEventListener("click", () => { if (it.status === "error" && !confirm(`Relink ${it.institution}? This signs in at the bank. Banks that use a password (not their own sign-in page) lock the account after a few failed logins. Have your password and access code ready, and if it fails once, stop and call the bank before trying again.`)) return; openLink(it.item_id).then(() => say("Plaid Link opened.")).catch((e) => say(e.message, true)); });
-    const q = el("button", { type: "button", title: "Ask Plaid for what is new since the last pull" }, "Quick update"); q.addEventListener("click", () => run(() => P("api/plaid/items/" + encodeURIComponent(it.item_id) + "/pull", "POST", {}), (r) => `${it.institution}: ` + pullMsg(r), `Pulling ${it.institution}…`));
-    const f = el("button", { type: "button", title: "Ask the bank for fresh data (Plaid bills this per call) and read the whole history again. Nothing is doubled." }, "Full update"); if (it.status === "error" || it.status === "revoked") { f.disabled = true; f.title = "Sign in again first (Relink). A full update would log in to the bank with the details that just failed."; } f.addEventListener("click", () => { if (!confirm(`Full update of ${it.institution}? Plaid bills a refresh per call. The bank's newest data can take a few minutes to arrive after it.`)) return; run(() => P("api/plaid/items/" + encodeURIComponent(it.item_id) + "/pull?full=true", "POST", {}), (r) => `${it.institution} (full): ` + pullMsg(r), `Full update of ${it.institution}…`); });
-    const last = lastOf(it.item_id);
-    const un = el("button", { type: "button" }, "Unlink"); un.addEventListener("click", () => { if (!confirm(`Unlink ${it.institution}? On a Plaid free plan the link slot is NOT given back. To repair a login use Relink.`)) return; run(() => P("api/plaid/items/" + encodeURIComponent(it.item_id), "DELETE"), "Unlinked. What is already in Firefly III stays there."); });
-    const chk = el("button", { type: "button", title: "Ask Plaid for this bank's own live health, free to check: shows a bank-side outage even when nothing here has errored" }, "Check Plaid status");
-    chk.addEventListener("click", () => run(() => P("api/plaid/items/" + encodeURIComponent(it.item_id) + "/institution-status"), (r) => {
-      const bad = Object.entries(r.products).filter(([, v]) => v !== "HEALTHY");
-      const open = r.open_incidents || [];
-      return `${it.institution}: ` + (bad.length ? bad.map(([k, v]) => `${k} ${v}`).join(", ") : "all healthy") +
-        (open.length ? `. Open: ${open.map((i) => i.title + " (since " + (i.start_date || "").slice(0, 10) + ")").join("; ")}` : "");
-    }, `Checking Plaid's status for ${it.institution}…`));
-    return el("tr", {}, el("td", {}, el("b", {}, it.institution || "Bank"), it.status ? el("span", { class: "pill down", style: "margin-left:8px", title: it.status_detail || "" }, it.status === "error" ? "sign in again" : it.status) : null, it.webhook_live ? el("span", { class: "pill up", style: "margin-left:8px" }, "live updates") : null,
-        el("div", { class: "small muted" }, (it.accounts || []).map((a) => `${a.nickname || a.name}${a.mask ? " ••" + a.mask : ""}`).join(", ")),
-        el("div", { class: "small" }, "Last pull: ", ago(it.last_sync), last ? [" · ", el("span", { class: last.ok ? "ok" : "err" }, `${last.what}: ${last.ok ? "OK" : "failed"}, ${last.detail}`)] : null),
-        it.status_detail && !(last && last.detail === it.status_detail) ? el("div", { class: "small err" }, it.status_detail) : null),
-      el("td", {}, sel(SCH, it.schedule || "auto", (v) => upd({ schedule: v }))), el("td", {}, sel([["auto", "Recurring: automatic"], ["on", "Recurring: on"], ["off", "Recurring: off"]], it.recurring || "auto", (v) => upd({ recurring: v }))), el("td", { class: "n" }, el("div", { class: "row", style: "justify-content:flex-end" }, q, f, chk, rel, un))); })))
-    : el("p", { class: "small muted" }, plaid.configured ? "No bank linked yet. Press Link a bank and sign in to the bank in the window that opens." : "Enter the Plaid keys below first.");
-  const fmap = (fa.accounts || []).length ? el("table", {}, el("thead", {}, el("tr", {}, ["Bank account", "In Firefly III", "Joint with", ""].map((h) => el("th", {}, h)))), el("tbody", {}, fa.accounts.map((a) => {
-    const twins = (a.looks_like || []).map((t) => ((fa.accounts || []).find((x) => x.id === t) || {}).label || t);
-    const set = (mode, id) => run(async () => { const body = { mode, ff_id: id };
-      if (twins.length && (mode === "create" || mode === "link")) { if (!confirm(`${a.label} looks like the same bank account as ${twins.join(", ")} (same bank, last digits and name). Plaid sometimes sends one account twice after a bank's re-sign-in. Approving both sends every transaction twice. Approve it anyway?`)) { await renderPerson(); return { ok: true }; } body.confirm_duplicate = true; }
-      return P("api/firefly/accounts/" + encodeURIComponent(a.id), "PUT", body); }, "Saved.");
-    const rel = el("button", { type: "button", class: "primary" }, "Send anyway"); rel.addEventListener("click", () => { if (!confirm(`Send ${a.held} transactions to ${a.label}? Firefly III already has ${a.ff_seen} there. If this bank was removed and linked again, these may be the same transactions under new ids.`)) return; run(() => P(`api/firefly/accounts/${encodeURIComponent(a.id)}/release`, "POST", {}), "Sent."); });
-    const opts = [...(a.mode === "pending" ? [["pending", "Needs approval: nothing sent yet"]] : []), ["create", a.created ? "Created by Plaid Firefly Connector" : "Create in Firefly III"], ["skip", "Do not send"], ["monitor", "Monitor only: a middleman like PayPal"], ...(fa.firefly_accounts || []).map((f) => ["link:" + f.id, "Link to: " + f.name])];
-    const monitor = async () => {      // a middleman's own rows leave Firefly III and name the bank charges instead: show what that means first
-      const pv = await P(`api/firefly/accounts/${encodeURIComponent(a.id)}/monitor-preview`);
-      if (!confirm(`Monitor ${pv.account} only?\n\n${pv.removed_from_firefly} of its transactions leave Firefly III (each purchase is already counted on the card or bank that paid).\n${pv.renamed} bank or card charges get the real seller's name and category.\n${pv.bank_unmatched} charges stay as they are (no matching row yet); ${pv.wallet_unmatched} of its own rows have no bank charge and are not counted.`)) { await renderPerson(); return; }
-      await set("monitor");
-    };
-    const s = sel(opts, a.mode === "link" ? "link:" + a.ff_id : a.mode, (v) => v === "monitor" ? run(monitor, "") : (v === "create" || v === "skip" || v === "pending") ? set(v) : set("link", parseInt(v.slice(5))));
-    const fix = el("button", { type: "button", title: "Move the opening balance in Firefly III so it matches the bank. No transaction is invented." }, "Match balance"); fix.addEventListener("click", () => run(() => P(`api/firefly/accounts/${encodeURIComponent(a.id)}/rebalance`, "POST", {}), (r) => r.changed ? "Balances now match." : "Already matching."));
-    const jt = a.id.startsWith("shared:") ? el("span", { class: "small muted" }, "shared with this person") : sel([["", "Only " + who], ...everyone.filter((n) => n !== who).map((n) => [n, "Also send to " + n])], a.shared_with || "", (v) => run(() => P("api/shares/" + encodeURIComponent(a.id), "PUT", { peer: v }), v ? "Shared. " + v + " must approve it for their own Firefly III." : "Not shared any more."));
-    return el("tr", {}, el("td", {}, a.label, el("div", { class: "small muted" }, a.kind),
-        twins.length ? el("div", { class: "small err" }, "Looks like the same account as: " + twins.join(", ") + ". Skip one of them.") : null,
-        a.held ? el("div", { class: "small err" }, `Held: ${a.held} new transactions would go to an account that already has ${a.ff_seen} in Firefly III (a relink with new ids?). Nothing sent. `, rel) : null), el("td", {}, s), el("td", {}, jt), el("td", { class: "n" }, a.drift ? [el("span", { class: "pill down" }, "balance differs"), " ", fix] : "")); }))) : el("p", { class: "small muted" }, "Link a bank first. Its accounts show up here.");
-  const inv = el("div", { class: "small" }), mins = sel([["30", "30 minutes"], ["60", "1 hour"], ["1440", "1 day"], ["10080", "7 days"]], "60", () => {});
-  const mk = el("button", { type: "button" }, "Make a temporary link code");
-  mk.addEventListener("click", () => run(async () => { const r = await call(`/admin/people/${encodeURIComponent(who)}/invite`, "POST", { minutes: parseInt(mins.value) }); inv.replaceChildren(el("b", {}, `Code for ${who} (shown once): ${r.code}`), el("div", {}, `They open ${location.origin}/link and enter it. It lets them link their own banks and nothing else.`)); }, "Code made. Copy it now."));
-  const lst = el("div", { class: "small muted" });
-  call("/admin/invites").then((d) => lst.replaceChildren(...d.invites.filter((i) => i.name === who).map((i) => { const b = el("button", { type: "button" }, "Revoke"); b.addEventListener("click", () => run(() => call("/admin/invites/" + i.id, "DELETE"), "Revoked.")); return el("div", {}, `Active code, ${i.minutes_left} min left `, b); }))).catch(() => {});
-  const fu = el("input", { type: "url", placeholder: "https://firefly.example.com", value: ((pol0.people || {})[who] || {}).firefly_url || "", style: "min-width:240px" });
-  const ft = el("input", { type: "password", placeholder: (pol0.firefly_token_set || {})[who] ? "token saved, leave blank to keep" : "Personal Access Token", autocomplete: "new-password", style: "min-width:240px" });
-  const fsave = el("button", { type: "button" }, "Save Firefly III connection");
-  fsave.addEventListener("click", () => run(() => call(`/admin/people/${encodeURIComponent(who)}/firefly`, "PUT", { url: fu.value.trim(), token: ft.value.trim() }), "Saved. It reaches the person's container within a few minutes; then press Test the connection."));
-  const ffbtn = (label, path, ok, primary) => { const b = el("button", primary ? { class: "primary", type: "button" } : { type: "button" }, label); b.addEventListener("click", () => run(() => P(path, "POST", {}), ok)); return b; };
-  box.replaceChildren(el("div", { class: "row", style: "justify-content:space-between" }, el("h2", { style: "margin:0;font-size:1.1rem" }, "Managing " + who), (() => { const x = el("button", { type: "button" }, "Close"); x.addEventListener("click", () => { who = null; renderPerson(); }); return x; })()),
-    pmsg,
-    el("h3", { style: "margin:12px 0 4px;font-size:1rem" }, "Bank links (Plaid)"),
-    el("p", { class: "small muted" }, `Plaid ${plaid.configured ? "is set up (" + plaid.env + ")" : "is NOT set up: enter the keys below"}. Linking opens Plaid's window; the bank login goes straight to Plaid and Plaid Firefly Connector never sees it. Each linked bank's accounts are sent into ${who}'s Firefly III automatically.`),
-    el("div", { class: "row" }, link, pull), banks,
-    el("details", { open: "" }, el("summary", { class: "small" }, "Pull and send log (newest first; counts and error codes, no amounts)"),
-      (plog.log || []).length ? el("table", { class: "small" }, el("thead", {}, el("tr", {}, ["When", "Bank", "What", "Result"].map((x) => el("th", {}, x)))),
-        el("tbody", {}, plog.log.map((l) => el("tr", {}, el("td", { class: "when" }, new Date(l.at * 1000).toLocaleString()), el("td", {}, l.what === "firefly" ? "Firefly III" : l.institution || "—"), el("td", {}, l.what),
-          el("td", {}, el("span", { class: l.ok ? "ok" : "err" }, l.ok ? "OK" : "Failed"), " ", l.detail || ""))))) : el("p", { class: "small muted" }, "Nothing yet. Pulls and Firefly III sends show here from now on.")),
-    el("div", { class: "row" }, mins, mk), inv, lst,
-    el("h3", { style: "margin:14px 0 4px;font-size:1rem" }, "Firefly III"),
-    el("p", { class: "small muted" }, `Where ${who}'s approved bank accounts go. In Firefly III: Options, Profile, OAuth, Personal Access Tokens, create one (valid up to a year). The token is kept encrypted and never shown again.`),
-    el("div", { class: "row" }, fu, ft, fsave),
-    el("p", { class: "small muted" }, (ff.awaiting_approval ? `${ff.awaiting_approval} bank account(s) await your approval below; nothing is sent for them. ` : "") + (ff.configured ? `Connected to ${ff.host}. ${ff.sent} transactions sent, ${ff.waiting} waiting, ${ff.failed} failed. Last good push: ${ff.last_ok ? ff.last_ok.slice(0, 16).replace("T", " ") : "never"}.${ff.last_error ? " Last problem: " + ff.last_error : ""}` : "Not connected. Enter the address and token above and save.")),
-    el("div", { class: "row" }, ffbtn("Test the connection", "api/firefly/test", (r) => "Connected to Firefly III " + r.version), ffbtn("Send now", "api/firefly/sync", (r) => `Sent ${r.created || 0} new, ${r.updated || 0} changed, ${r.deleted || 0} removed.`, true), ffbtn("Retry failed", "api/firefly/retry", "Retried.")),
-    fmap, note);
-  box.hidden = false;
-}
-
-async function show() {
-  msg.textContent = "Checking…"; msg.className = "small muted";
-  try {
-    const d = await call("/admin/status"), rows = d.workers;
-    const calls = (g, k, f = "calls") => get(g.calls, k, f);
-    out.replaceChildren(
-      el("table", {}, el("thead", {}, el("tr", {}, ["Worker", "Status", "App calls", "Token calls", "Webhooks", "Errors"].map((h, i) => el("th", i > 1 ? { class: "n" } : {}, h)))),
-        el("tbody", {}, rows.map((g) => el("tr", {}, el("td", {}, g.name), el("td", {}, el("span", { class: "pill " + (g.up ? "up" : "down") }, g.up ? "up" : "down")),
-          el("td", { class: "n" }, calls(g, "app")), el("td", { class: "n" }, calls(g, "api_token")), el("td", { class: "n" }, calls(g, "webhook")),
-          el("td", { class: "n" }, ["app", "api_token", "webhook"].reduce((a, k) => a + calls(g, k, "client_errors") + calls(g, k, "server_errors"), 0)))))),
-      el("p", { class: "small muted" }, `Pondering Orb summary calls: ${d.orb.calls || 0}. All calls: ${d.total.calls} (${d.total.client_errors} refused or invalid, ${d.total.server_errors} server errors), since the gateway last started or was cleared ${Math.round(d.since_seconds / 60)} minutes ago.`),
-      el("p", { class: "small muted" }, d.note));
-    sessionStorage.setItem("gb_admin", $("#tok").value.trim()); out.hidden = false; resetBtn.hidden = false; renderPeople(rows); renderPlaid(rows).catch(() => {}); renderOrb().catch(() => {}); msg.textContent = "Updated " + new Date().toLocaleTimeString();
-  } catch (e) { msg.textContent = e.message; msg.className = "small err"; out.hidden = true; resetBtn.hidden = true; }
-}
-$("#login").addEventListener("submit", (e) => { e.preventDefault(); show(); });
-(async () => {                                              // after a bank that signs you in on its own site sends you back here: reopen Plaid Link and finish
-  const saved = sessionStorage.getItem("gb_admin");
-  if (saved) { $("#tok").value = saved; await show(); if (new URLSearchParams(location.search).has("oauth_state_id")) { try { await openLink(null, true); } catch (e) { msg.textContent = e.message; msg.className = "small err"; } history.replaceState(null, "", location.pathname); } }
+function signOut(why) { sessionStorage.removeItem("gb_admin"); S.token = ""; S.once = {}; turn++; $("#view").replaceChildren(); say(""); $("#app").hidden = true; $("#signin").hidden = false; $("#msg").textContent = why || ""; $("#msg").className = "small " + (why ? "err" : ""); $("#tok").focus(); }
+$("#login").addEventListener("submit", async (e) => { e.preventDefault(); $("#msg").textContent = "Checking…"; $("#msg").className = "small muted"; try { await signIn($("#tok").value.trim()); } catch (err) { $("#msg").textContent = err.message; $("#msg").className = "small err"; } });
+$("#refresh").addEventListener("click", () => run(async () => { await loadStatus(); return {}; }, "Refreshed at " + new Date().toLocaleTimeString([], { timeStyle: "short" }) + "."));
+$("#signout").addEventListener("click", () => signOut());
+$("#who").addEventListener("change", (e) => { S.who = e.target.value; say(""); draw(); });
+addEventListener("hashchange", () => { const t = location.hash.slice(1); if (S.token && t !== S.tab && TABS.some((x) => x[0] === t)) go(t); });
+(async () => {
+  const t = location.hash.slice(1), q = new URLSearchParams(location.search), saved = sessionStorage.getItem("gb_admin");
+  if (TABS.some((x) => x[0] === t)) S.tab = t;
+  if (!saved) return;
+  try { await signIn(saved); } catch (e) { return signOut(e.message); }
+  if (q.has("oauth_state_id")) {                              // a bank that signs you in on its own site sent you back: reopen Plaid's window and finish
+    const via = q.get("via") === "link"; q.delete("via");
+    const uri = via ? location.origin + "/link?" + q : location.href.split("#")[0];      // Plaid wants the exact address the bank returned to
+    history.replaceState(null, "", location.pathname);
+    try { await openLink(null, uri); } catch (e) { say(e.message, true); }
+  }
 })();
-$("#reset").addEventListener("click", async () => { try { await call("/admin/reset", "POST"); msg.textContent = "Counts cleared."; await show(); } catch (e) { msg.textContent = e.message; msg.className = "small err"; } });
 </script>
+</body>
+</html>

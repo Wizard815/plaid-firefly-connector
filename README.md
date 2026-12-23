@@ -195,7 +195,7 @@ There is **one gateway and one address** (`http://127.0.0.1:6421`, or your Tails
 ### Webhooks (Plaid tells the app when there is news)
 Without webhooks the app has to ask each bank on a schedule. With them, Plaid calls the gateway the moment new transactions, holdings or recurring payments exist, the app pulls only that bank, and banks on Automatic are only polled weekly as a safety net. Webhooks are free; the bill is the same, the data is fresher and there are fewer calls.
 1. Make one address reachable by Plaid over HTTPS: a domain with Caddy, a Cloudflare Tunnel or Tailscale Funnel. To expose only the webhook and nothing else, use `examples/Caddyfile.webhooks-only`.
-2. On the gateway's `/admin` page, Plaid limits, type it into **Public address** and Save. That is the only setting: every worker then sends `https://your-address/webhooks/plaid` with each new link, tells banks that are already linked (one free call each, once), and uses `https://your-address/` as the OAuth return address unless you set `PLAID_REDIRECT_URI` yourself.
+2. On the gateway's `/admin` page, Settings, Live updates from Plaid, type it into **Public address** and Save. That is the only setting: every worker then sends `https://your-address/webhooks/plaid` with each new link, tells banks that are already linked (one free call each, once), and uses `https://your-address/` as the OAuth return address unless you set `PLAID_REDIRECT_URI` yourself.
 3. Each bank shows a **live updates** badge once its first webhook has arrived, and the admin table shows how many banks per person have gone live. Webhooks are checked with Plaid's signature; an unsigned call is refused.
 4. **Test it in the Sandbox:** with a sandbox bank linked and the public address set, Settings, Connect & import has a **Send a test webhook** button. Plaid then sends a real signed webhook to your address and the app tells you whether it arrived and verified. Plaid wants an answer within 10 seconds and retries for a day, so the app answers at once and does the pull in the background; webhooks that fail verification get a 401, which Plaid does not retry.
 5. If a bank's login breaks (Plaid says so by webhook), the app raises an alert to relink it; the other banks keep updating.
@@ -217,10 +217,10 @@ would roughly double an account that already has history in Firefly III is **hel
 presses **Send anyway** on the admin page. And two Plaid accounts that look like one real account (same bank, last digits and name, as
 Plaid has sent after a bank's re-sign-in) are flagged, and approving both needs a confirmation.
 
-On the admin page, each bank under **Manage** shows when it was last pulled and how that went, and has two buttons:
-**Quick update** asks Plaid for what is new since the last pull; **Full update** first asks the bank for fresh data
+On the admin page, each bank under **Banks** shows when it was last pulled and how that went, and can be updated two ways:
+**Update now** asks Plaid for what is new since the last pull; **Full update** (under More) first asks the bank for fresh data
 (Plaid's `/transactions/refresh`, billed per call) and then reads the whole history Plaid holds again, updating what is
-already stored rather than doubling it. A Relink pulls that bank straight away. The **Pull and send log** below the banks
+already stored rather than doubling it. **Sign in again** repairs a login and pulls that bank straight away. The **Activity** tab
 lists each pull and each Firefly III send with its result: counts and error codes such as `ITEM_LOGIN_REQUIRED`, never
 amounts, payees or balances.
 
@@ -229,7 +229,7 @@ Plaid bills per linked bank login per month, not per call: about $0.45 each at l
 * **Every bank has its own schedule** (Settings, Connect & import, under each linked bank): every 15 minutes, 3 hours, 12 hours, daily, weekly, every 2 weeks, monthly, or only when you press Sync. **Automatic** picks by what the bank holds: daily for a checking account or card, weekly for a savings-only bank, monthly for an investment-only one. Pressing **Sync now**, a Plaid webhook and a first link always pull straight away. A bank whose sign-in needs repair (ITEM_LOGIN_REQUIRED) is asked again at most every 6 hours, or on its own schedule if that is longer, until you sign in again or press Sync now. A Plaid webhook (see "Plaid webhooks" above) tells the app the moment new data exists, so it never has to poll.
 * **Recurring detection is per bank too** ($0.15 per bank per month, the one switch that saves money). Automatic turns it on only for banks with a checking account or a card, and asks at most weekly. Balances now come with the transactions call, so a pull that has news is one call. Typical five-bank setup: about **7 calls a day** on schedules alone, about **4.5** with webhooks (the old 3-hour polling was 86).
 * **A hard monthly budget, default $5 per person.** The app refuses to link another bank that would push the estimated bill over it (it even refuses to open the sign-in window), and it will not make any per-use call (balance, refresh) that would break it. Default daily call cap: 300.
-* **The gateway admin sets the limits.** On the gateway's `/admin` page, "Plaid limits" sets the budget, the daily call cap, how often a bank is asked and whether to use Plaid's paid recurring detection, for everyone, with optional per-person overrides. Each worker picks them up within minutes and shows them read-only; a person cannot raise them from inside the app. The table beside it shows, per person, banks, estimated cost and calls today (counts only). Plaid bills you the combined total of everyone.
+* **The gateway admin sets the limits.** On the gateway's `/admin` page, "Cost and limits" sets the budget, the daily call cap, how often a bank is asked and whether to use Plaid's paid recurring detection, for everyone, with optional per-person overrides. Each worker picks them up within minutes and shows them read-only; a person cannot raise them from inside the app. The table beside it shows, per person, banks, estimated cost and calls today (counts only). Plaid bills you the combined total of everyone.
 * There is **one gateway for the whole server** and one worker container per person; the workers all report to the same gateway.
 * **Turn off Plaid's recurring detection** (Settings, Connect & import): saves $0.15 per item per month. The app finds repeating payments itself.
 * **Link only the accounts that change a lot.** A savings account or IRA that you look at once a month does not need a live feed: add it by hand, or drop its CSV in `data/<name>/imports/` (on a hand-added account, open it and use **Import a CSV from your bank**: it finds the date, description and amount, or Debit/Credit, columns by name, picks up a running Balance column, and never double counts an overlapping download; Cash App, PayPal and Venmo files have their own importer).
@@ -245,7 +245,7 @@ The gateway listens only on `127.0.0.1:6421` on purpose, so from another device 
 Never expose port 6421 to the internet as plain HTTP.
 
 ### 5. Add people, link them, share
-* **Add a person:** open `/admin` (use the admin password), type a name and, if you like, a password for them under People, press Add. Without a password it prints a random login token once. It also shows the small compose file for their container, plus the one command to start it (a web page cannot start Docker). Their encryption key is made in your browser, so the gateway never sees it.
+* **Add a person:** open `/admin` (use the admin password), type a name and, if you like, a password for them under Settings, People, press Add person. Without a password it prints a random login token once. It also shows the small compose file for their container, plus the one command to start it (a web page cannot start Docker). Their encryption key is made in your browser, so the gateway never sees it.
 * **Link two people:** each signs in, Settings, **Family links**, picks the other person from the list and asks. The other person gets a pop-up they must answer. A link only sets up the connection; each person then ticks exactly what the other can see (a savings account's balance, a goal), and can take it back any time.
 * **Plaid webhooks (optional):** set the Public address on the admin page (see "Webhooks" above). Without it, banks are still pulled on their schedules.
 
@@ -361,6 +361,7 @@ docker compose -f docker-compose.generated.yml up -d --build
 python3 -m pytest                     # unit tests
 python3 scripts/synthetic_e2e.py      # real processes + a synthetic Plaid server (devtools/fake_plaid.py), 31 checks
 python3 scripts/dev_stack.py          # gateway + worker with random data + a fake model server, to click around (token: login-alice)
+python3 scripts/sample_admin.py       # the admin page with made-up banks, for screenshots (password: sample)
 ```
 The synthetic server follows Plaid's documented response shapes. It proves our services work together; it cannot prove real Plaid agrees. Get free sandbox keys from Plaid before trusting it with real banks.
 
