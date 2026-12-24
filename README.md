@@ -243,7 +243,7 @@ Plaid has sent after a bank's re-sign-in) are flagged, and approving both needs 
 On the admin page, each bank under **Manage** shows when it was last pulled and how that went, and has two buttons:
 **Quick update** asks Plaid for what is new since the last pull; **Full update** first asks the bank for fresh data
 (Plaid's `/transactions/refresh`, billed per call) and then reads the whole history Plaid holds again, updating what is
-already stored rather than doubling it. A Relink pulls that bank straight away. The **Pull and send log** below the banks
+already stored rather than doubling it. A Relink pulls that bank straight away. **Add account** links an account you opened later at the same bank (a teen checking account, say) without using another link slot: keep the ones you already use ticked, because an unticked one stops updating. The **Pull and send log** below the banks
 lists each pull and each Firefly III send with its result: counts and error codes such as `ITEM_LOGIN_REQUIRED`, never
 amounts, payees or balances.
 

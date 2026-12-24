@@ -409,3 +409,18 @@ def test_link_token_carries_the_oauth_redirect_only_when_configured(monkeypatch)
     monkeypatch.setenv("PLAID_REDIRECT_URI", "https://bank.example.com/")
     Plaid(httpx.MockTransport(handler)).link_token("alice")
     assert seen[-1]["redirect_uri"] == "https://bank.example.com/" and seen[-1]["products"] == ["transactions"]
+
+
+def test_add_account_shows_the_bank_account_list_again_and_a_plain_relink_does_not(monkeypatch):
+    seen = []
+
+    def handler(req):
+        seen.append(json.loads(req.content)); return httpx.Response(200, json={"link_token": "link-x"})
+    monkeypatch.setenv("PLAID_CLIENT_ID", "c"); monkeypatch.setenv("PLAID_SECRET", "s")
+    p = Plaid(httpx.MockTransport(handler))
+    p.link_token("alice", "tok", add_accounts=True)
+    assert seen[-1]["update"] == {"account_selection_enabled": True} and seen[-1]["access_token"] == "tok" and "products" not in seen[-1]
+    p.link_token("alice", "tok")
+    assert "update" not in seen[-1]
+    p.link_token("alice", add_accounts=True)                                    # a new bank always shows its accounts; `update` needs a login that exists
+    assert "update" not in seen[-1]
