@@ -11,7 +11,7 @@ Pulls bank data through Plaid into Firefly III.
 ## Where things stand
 - **`main` and the live line have diverged.** Build the next live version from branch `rewards-live`, not from `main` or `rewards`.
 - The live folder has an uncommitted change to `gen_compose.py`. Keep it.
-- PR 1: add another account at a bank you already linked. Open.
+- Add account (PR 1) is in `main` since 2026-12-25. For the live line it is on branch `moneyandpoints`. Not installed.
 
 ## Next steps
 - Bring the live line and `main` back together, with tests, before new features.
